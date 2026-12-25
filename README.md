@@ -1,0 +1,96 @@
+# Phase 10 Super Punkte Rechner
+
+**[App öffnen](https://phase10-super-punkte-rechner.vercel.app/)** · [GitHub](https://github.com/rdzdbpsgct-max/phase10) · [Automatische Tests](https://github.com/rdzdbpsgct-max/phase10/actions/workflows/ci.yml)
+
+Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Küchentisch. Eine Person führt den Spielstand für alle auf dem Handy, Tablet oder Computer. Die Karten spielt ihr am Tisch.
+
+![Startseite mit Spielerliste und Spielmodi](docs/start.png)
+
+[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png)
+
+## Am Spieltisch
+
+1. **Runde zusammenstellen.** Namen eingeben, mit dem Plus weitere Personen ergänzen und am Griff die Sitzordnung ändern. Über das Gesicht lassen sich Avatar, Sitzplatz und erster Geber wählen. Leere Namen erhalten eine Nummer. Die App hat keine feste Obergrenze. Ein reguläres Kartenspiel ist für zwei bis sechs Personen ausgelegt.
+2. **Modus wählen.** Klassisch spielt ihr bis Phase 10. Im Kurzspiel wählt ihr die letzte Phase selbst. Bei „10 Runden“ wechseln alle gemeinsam die Phase und am Ende zählt die niedrigste Punktzahl. Unter „Weitere Optionen“ stellt ihr Geber und Jokerwert ein.
+3. **Auslegen abhaken.** Ein Tipp auf die Phase zeigt ein Kartenbeispiel. Ein Tipp auf den Namen öffnet den persönlichen Verlauf und die Namenskorrektur.
+4. **Restkarten zählen.** Tragt die Strafpunkte ein oder nutzt den Rechner neben dem Punktefeld. Wer die letzte Karte ablegt, bekommt als einzige Person 0 Punkte. Der Haken wird automatisch gesetzt. Fehlen Punkte, ist ein Wert ungültig oder steht die Null mehrfach im Spielstand, markiert die App die betroffenen Felder. Fehlt die Null, fragt sie nach dem Rundensieg. „Zur Eingabe“ führt zum ersten markierten Feld.
+5. **Runde abschließen.** Erst wenn alle aktiven Spieler einen gültigen Eintrag haben und genau eine Null vergeben ist, wechselt der Geber. Die App berechnet Phasen, Plätze und ein mögliches Stechen. Über den Verlauf könnt ihr die letzte Runde zurücknehmen oder einzelne Runden korrigieren. Spätere Ergebnisse werden neu berechnet. Bei widersprüchlichen Ergebnissen korrigiert zuerst die jüngste betroffene Runde.
+
+Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den ersten Platz oben. Im klassischen Spiel und Kurzspiel zählen zuerst die geschafften Phasen, dann die wenigsten Gesamtpunkte. Bei „10 Runden“ zählen allein die Punkte. Bei Gleichstand teilen sich mehrere Personen einen Platz. Während der Eingabe bleiben die Zeilen stabil. Die Sitzfolge für den Geberwechsel bleibt erhalten.
+
+„Neues Spiel“ lässt die bisherige Partie im Archiv. Über „Partien“ könnt ihr sie fortsetzen, Endstände ansehen oder einzelne Spiele löschen. „Revanche“ startet nach dem Sieg mit denselben Personen und Regeln. Für die Statistik zählen abgeschlossene Partien. Gleiche Namen werden zusammengefasst.
+
+## Regeln und Wertung
+
+Die zehn Kombinationen und der Ablauf orientieren sich an der [klassischen Mattel-Anleitung GKD74](https://service.mattel.com/instruction_sheets/GKD74-Eng.pdf) und der [mehrsprachigen Anleitung FFY05](https://service.mattel.com/instruction-sheets/files/FFY05%20Phase%2010%20%5BEnglish_French_German_Italian_Dutch%5D%20%5B5LD%5D.PDF). Der Rechner zählt 5 Punkte für 1–9, 10 für 10–12, 15 für Aussetzen und 25 für einen Joker. Die beim [Brettspiele-Magazin](https://www.brettspiele-magazin.de/phase-10/) beschriebene Wertung mit 20 Punkten pro Joker ist als Option verfügbar.
+
+Klassisch entscheidet zuerst die abgeschlossene Zielphase. Bei mehreren erfolgreichen Personen gewinnt die mit den wenigsten Gesamtpunkten. Bei erneutem Gleichstand spielen nur die punktgleichen Besten die Zielphase nochmals. Die erste leere Hand entscheidet. Auch bei Punktgleichheit nach zehn festen Runden nutzt die App diese Entscheidung als Hausregel.
+
+## Speicherung und Offline-Nutzung
+
+Die App speichert die Eingaben einschließlich der laufenden Runde im lokalen Browserspeicher. Es gibt keine Benutzerkonten, Datenbank oder automatische Gerätesynchronisierung. Auf anderen Geräten oder unter anderen Domains beginnt ein eigener Spielstand. Die App sendet keine Spielernamen oder Punkte an einen Server.
+
+Über **Einstellungen → Exportieren** erhaltet ihr eine JSON-Datei mit den Spielständen und Einstellungen. Sichert sie vor einem Browser- oder Gerätewechsel. Die Datei enthält die eingetragenen Namen im Klartext und gehört nicht ins Repository. **Importieren** prüft die Sicherung und ersetzt die lokalen Daten erst nach Bestätigung.
+
+Für den Offline-Betrieb öffnet ihr den Produktionsbuild zuerst online über HTTPS oder lokal über die Loopback-Adresse. Nach dem Laden speichert der Service Worker auch die Schriften und Illustrationen. Auf iPhone und iPad lässt sich die App in Safari über „Teilen“ und „Zum Home-Bildschirm“ installieren. Öffnet sie vor der ersten Offline-Partie einmal direkt vom Home-Bildschirm aus.
+
+## Lokal starten
+
+Das Projekt nutzt React 19, TypeScript im Strict-Modus, Vite, Tailwind CSS und Node.js 24. Alle Befehle gehen vom Projektordner `~/Claudeprojekte/phase10` aus. Bei einer anderen lokalen Ablage passt ihr den Pfad an.
+
+Für die erste lokale Kopie auf einem neuen Rechner genügt dieser Befehl.
+
+```bash
+git clone https://github.com/rdzdbpsgct-max/phase10.git "$HOME/Claudeprojekte/phase10"
+```
+
+So startet ihr die Entwicklungsversion im vorhandenen Projektordner.
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+[Entwicklungsserver öffnen](http://127.0.0.1:5173/). Bei einer abweichenden lokalen Node-Version könnt ihr Node 24 über npm starten, ohne eure Systeminstallation zu wechseln.
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npx --yes --package=node@24 --call "npm ci && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort"
+```
+
+## Prüfen und bauen
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm run lint
+npm test
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+npm audit
+```
+
+Die Browsertests nutzen den gebauten Ordner `dist`. Sie decken Chromium auf dem Desktop und WebKit mit Touch bei 390 × 844 und 820 × 1180 Pixeln ab. Für eine manuelle [Vorschau des Produktionsbuilds](http://127.0.0.1:4174/) inklusive Offline-Modus genügt nach dem Build folgender Befehl.
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
+```
+
+## GitHub und Vercel
+
+Das öffentliche [Repository](https://github.com/rdzdbpsgct-max/phase10) ist mit dem Vercel-Projekt `phase10-super-punkte-rechner` verbunden. Die [GitHub-Integration von Vercel](https://vercel.com/docs/git/vercel-for-github) veröffentlicht Änderungen an `main` automatisch auf der [Produktionsadresse](https://phase10-super-punkte-rechner.vercel.app/). Für Pull Requests erstellt Vercel eine Vorschau.
+
+[vercel.json](vercel.json) legt Vite, `npm ci`, `npm run build` und die Ausgabe `dist` fest. Es werden keine Umgebungsvariablen oder API-Schlüssel benötigt. [GitHub Actions](.github/workflows/ci.yml) prüft Pushes und Pull Requests auf `main` unabhängig vom Deployment mit Node 24, ESLint, Vitest, Produktionsbuild und Playwright.
+
+Nach dem nächsten lokalen Commit werden Änderungen so übertragen.
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+git push origin main
+```
+
+## Hinweise
+
+Eigenständige Begleit-App für das Kartenspiel Phase 10® von Mattel. Sie ist kein offizielles Produkt von Mattel. Kartenillustrationen und Avatare sind eigene Vektorgrafiken. Die verwendeten Bibliotheken und Schriften haben [eigene Lizenzen](public/lizenzen.txt).

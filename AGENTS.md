@@ -1,0 +1,48 @@
+# Phase 10 Super Punkte Rechner
+
+Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub](https://github.com/rdzdbpsgct-max/phase10) ist mit [Vercel](https://phase10-super-punkte-rechner.vercel.app/) verbunden. Ein Push auf `main` veröffentlicht automatisch die Produktion.
+
+## Aufbau
+
+- Node 24, React, TypeScript strict, Vite, Tailwind CSS. Keine Serverkomponenten.
+- `src/game.ts` berechnet Punkte, Phasen, Ränge, Geber und Stechen ausschließlich aus dem Rundenprotokoll.
+- `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
+- `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
+- `src/Rules.tsx` enthält Phasenbeispiele und Rechner. `src/art.tsx` enthält die eigenen SVG-Illustrationen.
+- `vite.config.ts` enthält die PWA-Konfiguration. Die lokale Vorschau nutzt die Header aus `vercel.json`.
+
+## Befehle
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm ci
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm run lint
+npm test
+npm run build
+npx playwright install chromium webkit
+npm run test:e2e
+```
+
+```bash
+cd "$HOME/Claudeprojekte/phase10"
+npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
+```
+
+GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung durch lokale Entwicklung.
+
+## Fallstricke
+
+- Die Sitzindizes bleiben über die Partie konstant. Der Spieltisch sortiert automatisch nach dem Rang der abgerechneten Runden. Eingaben stets über den Sitzindex zuordnen.
+- `roundIssues` prüft die Wertung beim Eingeben, Korrigieren und Einlesen. Beim Stechen zählen nur aktive Sitze für die Pflichtangaben und die genau eine Null. Inaktive Sitze tragen 0 Punkte ohne Haken.
+- Die klassische Jokerwertung beträgt 25 Punkte. Für andere Ausgaben kann vor dem Start 20 gewählt werden.
+- Bei Speicheränderungen Migration für `spielblock-v1` vorsehen. Keine echten Namen, Sicherungen, Zugangsdaten oder Vercel-IDs einchecken.
+- Auf WebKit brauchen die Spielereingaben eine explizit schrumpfbare Grid-Spalte. Alle Änderungen bei 390 und 820 Pixel Breite sowie im hellen und dunklen Modus prüfen.
+- Vor Browser-Tests neu bauen. Playwright nutzt lokal eine bereits laufende Vorschau auf Port 4174. Vite erlaubt standardmäßig pro Projekt eine Vorschau.
+- Die PWA wird erst im Produktionsbuild registriert. Externes Registrierskript wegen der Content Security Policy beibehalten.
+- Der glob-Override betrifft Workbox beim Build. Nach Updates prüfen und nur bei sauberem Audit und erfolgreichem PWA-Build entfernen.
+- Generierte Ordner `dist`, `node_modules` und `test-results` bleiben unversioniert.

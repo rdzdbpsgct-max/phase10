@@ -1,0 +1,263 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const points = (page: Page, player: string) => page.getByLabel('Restpunkte für ' + player, { exact: true })
+const done = (page: Page, player: string) => button(page, 'Phase ausgelegt von ' + player)
+
+async function twoPlayers(page: Page) {
+  await button(page, 'Spieler 4 entfernen').click()
+  await button(page, 'Spieler 3 entfernen').click()
+  await page.getByLabel('Name Spieler 1').fill('Rot')
+  await page.getByLabel('Name Spieler 2').fill('Blau')
+}
+
+async function fitsScreen(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth),
+    )
+    .toBe(true)
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Neues Spiel' })).toBeVisible()
+})
+
+test('Seitentitel und installierbare App tragen den vollständigen Namen', async ({ page }) => {
+  const name = 'Phase 10 Super Punkte Rechner'
+  await expect(page).toHaveTitle(name)
+  const manifest = await page.locator('link[rel="manifest"]').evaluate((link: HTMLLinkElement) => link.href)
+  expect(await (await page.request.get(manifest)).json()).toMatchObject({ name, short_name: name })
+})
+
+for (const mode of ['Klassisch', '10 Runden']) {
+  test(mode + ' sortiert nach Rundenabschluss und behält die Zuordnung nach Neuladen', async ({ page }) => {
+    await button(page, 'Spieler 4 entfernen').click()
+    await page.getByRole('button', { name: new RegExp(mode) }).click()
+    await button(page, 'Spiel starten').click()
+    await expect(button(page, 'Sitzfolge')).toHaveCount(0)
+    const fields = page.getByRole('textbox', { name: /^Restpunkte für / })
+    const order = async (positions: number[]) => {
+      for (const [i, seat] of positions.entries()) {
+        await expect(fields.nth(i)).toHaveAccessibleName('Restpunkte für Spieler ' + seat)
+      }
+    }
+    await points(page, 'Spieler 1').fill('5')
+    await points(page, 'Spieler 2').fill('30')
+    await done(page, 'Spieler 2').click()
+    await points(page, 'Spieler 3').fill('0')
+    await order([1, 2, 3])
+    await button(page, 'Runde abschließen').click()
+    const ranked = mode === 'Klassisch' ? [3, 2, 1] : [3, 1, 2]
+    await order(ranked)
+    await fields.first().fill('20')
+    await points(page, 'Spieler 1').fill('0')
+    await points(page, 'Spieler 2').fill('5')
+    await order(ranked)
+    await page.reload()
+    await order(ranked)
+    await expect(points(page, 'Spieler 3')).toHaveValue('20')
+    await button(page, 'Runde abschließen').click()
+    await order([1, 3, 2])
+    await button(page, 'Verlauf für Spieler 2').click()
+    await expect(page.getByRole('dialog')).toContainText('35 Punkte')
+  })
+}
+
+test('Fehler unterscheiden fehlende Restpunkte, keine Null und mehrere Nullen', async ({ page }) => {
+  await twoPlayers(page)
+  await button(page, 'Spiel starten').click()
+  const alert = page.getByRole('alert')
+  const submit = button(page, 'Runde abschließen')
+  await points(page, 'Rot').fill('5')
+  await submit.click()
+  await expect(alert).toBeVisible()
+  await expect(points(page, 'Blau')).toHaveAttribute('aria-invalid', 'true')
+  await expect(points(page, 'Rot')).not.toHaveAttribute('aria-invalid', 'true')
+  const missing = await alert.innerText()
+  await points(page, 'Blau').fill('10')
+  await submit.click()
+  await expect(alert).toContainText('0')
+  const noZero = await alert.innerText()
+  await points(page, 'Blau').fill('0')
+  await points(page, 'Rot').fill('0')
+  await submit.click()
+  await expect(alert).toBeVisible()
+  expect(new Set([missing, noZero, await alert.innerText()]).size).toBe(3)
+  for (const name of ['Rot', 'Blau']) await expect(points(page, name)).toHaveAttribute('aria-invalid', 'true')
+  await points(page, 'Blau').fill('10')
+  await submit.click()
+  await expect(page.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
+test('Korrektur prüft die Null und aktualisiert den ersten Platz ohne Eingaben zu vertauschen', async ({ page }) => {
+  await twoPlayers(page)
+  await button(page, 'Spiel starten').click()
+  await points(page, 'Blau').fill('0')
+  await points(page, 'Rot').fill('15')
+  await button(page, 'Runde abschließen').click()
+  const first = page.getByRole('textbox', { name: /^Restpunkte für / }).first()
+  await expect(first).toHaveAccessibleName('Restpunkte für Blau')
+  await first.fill('10')
+  await page.locator('summary').filter({ hasText: 'Runde 1' }).click()
+  await button(page, 'Runde 1 bearbeiten').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Restpunkte für Rot').fill('0')
+  await button(page, 'Änderungen speichern').click()
+  await expect(dialog.getByRole('alert')).toContainText('0 Punkte')
+  await button(page, 'Zur Eingabe').click()
+  await expect(dialog.getByLabel('Restpunkte für Rot')).toBeFocused()
+  await dialog.getByLabel('Restpunkte für Blau').fill('5')
+  await button(page, 'Änderungen speichern').click()
+  await expect(first).toHaveAccessibleName('Restpunkte für Rot')
+  await expect(points(page, 'Blau')).toHaveValue('10')
+  await expect(points(page, 'Rot')).toHaveValue('')
+})
+
+test('Sitzordnung, doppelte Namen und mehr als sechs Spieler', async ({ page }) => {
+  await fitsScreen(page)
+  await twoPlayers(page)
+  await expect(button(page, 'Rot entfernen')).toBeDisabled()
+  await page.getByLabel('Name Spieler 2').fill(' rot ')
+  await expect(button(page, 'Spiel starten')).toBeDisabled()
+  await page.getByLabel('Name Spieler 2').fill('Blau')
+  await button(page, 'Mischen').click()
+  await expect(page.getByLabel('Name Spieler 1')).toHaveValue('Blau')
+  for (let i = 0; i < 5; i++) await button(page, 'Spieler hinzufügen').click()
+  await button(page, 'Spiel starten').click()
+  await expect(page.getByRole('textbox', { name: /^Restpunkte für / })).toHaveCount(7)
+  await fitsScreen(page)
+})
+
+test('Live-Eingabe, Rechner, Fortsetzen, Korrektur und Rücknahme', async ({ page }) => {
+  await twoPlayers(page)
+  await button(page, 'Spiel starten').click()
+  await button(page, 'Runde abschließen').click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await done(page, 'Blau').click()
+  await points(page, 'Rot').fill('0')
+  await expect(done(page, 'Rot')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Punkterechner für Blau').click()
+  await button(page, 'Joker mehr').click()
+  await button(page, 'Zahlen 1 bis 9 mehr').click()
+  await button(page, '30 Punkte übernehmen').click()
+  await page.reload()
+  await expect(points(page, 'Blau')).toHaveValue('30')
+  await expect(done(page, 'Blau')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Runde abschließen').click()
+  await expect(page.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
+  await expect(page.getByTitle('Phase 2 anzeigen')).toHaveCount(2)
+  await button(page, 'Neues Spiel').click()
+  await button(page, 'Partien').click()
+  await button(page, 'Laufend').click()
+  await page.getByText('Runde 2 fortsetzen').click()
+  await page.locator('summary').filter({ hasText: 'Runde 1' }).click()
+  await button(page, 'Runde 1 bearbeiten').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Restpunkte für Blau').fill('35')
+  await dialog.getByRole('button', { name: 'Phase ausgelegt von Blau' }).click()
+  await button(page, 'Änderungen speichern').click()
+  await expect(page.getByTitle('Phase 1 anzeigen')).toHaveCount(1)
+  await expect(page.getByText('+35', { exact: true })).toBeVisible()
+  await button(page, 'Rückgängig').click()
+  await button(page, 'Zurücknehmen').click()
+  await expect(page.getByRole('heading', { name: 'Runde 1' })).toBeVisible()
+  await expect(points(page, 'Blau')).toHaveValue('35')
+  await expect(done(page, 'Blau')).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('Kurzspiel mit Joker-Hausregel, Stechen, Statistik und Revanche', async ({ page }) => {
+  await twoPlayers(page)
+  await page.getByRole('button', { name: /Kurzspiel/ }).click()
+  await page.getByLabel('Zielphase').selectOption('2')
+  await button(page, 'Weitere Optionen').click()
+  await button(page, '20 Pkt.').click()
+  await button(page, 'Spiel starten').click()
+  await button(page, 'Spielregeln').click()
+  await expect(page.getByText('20 Punkte', { exact: true })).toBeVisible()
+  await fitsScreen(page)
+  await button(page, 'Spieltisch').click()
+  for (const [out, other] of [
+    ['Rot', 'Blau'],
+    ['Blau', 'Rot'],
+  ]) {
+    await points(page, out).fill('0')
+    await points(page, other).fill('20')
+    await done(page, other).click()
+    await button(page, 'Runde abschließen').click()
+  }
+  await expect(page.getByRole('heading', { name: 'Stechen' })).toBeVisible()
+  await points(page, 'Blau').fill('0')
+  await points(page, 'Rot').fill('5')
+  await button(page, 'Runde abschließen').click()
+  await expect(page.getByRole('heading', { name: 'Blau gewinnt!' })).toBeVisible()
+  await button(page, 'Partien').click()
+  await button(page, 'Beendet').click()
+  await expect(page.getByRole('heading', { name: 'Statistik' })).toBeVisible()
+  await page.getByText('Blau gewinnt', { exact: true }).click()
+  await button(page, 'Revanche').click()
+  await expect(page.getByRole('heading', { name: 'Runde 1' })).toBeVisible()
+  await expect(points(page, 'Blau')).toHaveValue('')
+})
+
+test('Export, Löschen, Ablehnen einer defekten Sicherung und Wiederherstellen', async ({ page }) => {
+  await twoPlayers(page)
+  await button(page, 'Spiel starten').click()
+  await points(page, 'Rot').fill('15')
+  await button(page, 'Einstellungen').click()
+  const downloading = page.waitForEvent('download')
+  await button(page, 'Exportieren').click()
+  const backup = await downloading
+  expect(backup.suggestedFilename()).toMatch(/\.json$/)
+  await button(page, 'Schließen').click()
+  await button(page, 'Partien').click()
+  await button(page, 'Partie mit Rot, Blau löschen').click()
+  await button(page, 'Löschen').click()
+  await expect(page.getByRole('heading', { name: 'Noch keine Partien' })).toBeVisible()
+  await button(page, 'Einstellungen').click()
+  const file = page.locator('input[type=file]')
+  await file.setInputFiles({ name: 'defekt.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
+  await expect(page.getByRole('alert')).toBeVisible()
+  await file.setInputFiles(await backup.path())
+  await button(page, 'Ersetzen').click()
+  await expect(points(page, 'Rot')).toHaveValue('15')
+  await page.reload()
+  await expect(points(page, 'Rot')).toHaveValue('15')
+})
+
+test('Zehn feste Runden, Phasenverlauf und Namenskorrektur', async ({ page }) => {
+  await twoPlayers(page)
+  await page.getByRole('button', { name: /10 Runden/ }).click()
+  await button(page, 'Spiel starten').click()
+  await button(page, 'Verlauf für Rot').click()
+  await button(page, 'Name korrigieren').click()
+  await page.getByLabel('Neuer Name').fill('Blau')
+  await expect(button(page, 'Speichern')).toBeDisabled()
+  await page.getByLabel('Neuer Name').fill('Grün')
+  await button(page, 'Speichern').click()
+  await button(page, 'Schließen').click()
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByTitle('Phase ' + i + ' anzeigen')).toHaveCount(2)
+    await points(page, 'Grün').fill(i === 1 ? '5' : '0')
+    await points(page, 'Blau').fill(i === 1 ? '0' : '10')
+    await button(page, 'Runde abschließen').click()
+  }
+  await expect(page.getByRole('heading', { name: 'Grün gewinnt!' })).toBeVisible()
+  await button(page, 'Verlauf für Grün').click()
+  await expect(page.getByRole('dialog').getByText('Verpasst')).toHaveCount(1)
+  await expect(page.getByRole('dialog').getByText('Runde 10', { exact: true })).toBeVisible()
+  await fitsScreen(page)
+})
+
+test('Die installierte App lädt den laufenden Spielstand auch offline', async ({ page, context }) => {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await button(page, 'Spiel starten').click()
+  await points(page, 'Spieler 1').fill('40')
+  await context.setOffline(true)
+  await page.reload()
+  await expect(points(page, 'Spieler 1')).toHaveValue('40')
+})

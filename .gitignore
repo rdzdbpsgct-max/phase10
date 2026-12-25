@@ -1,0 +1,33 @@
+# Abhängigkeiten und lokale Builds
+node_modules/
+dist/
+dist-ssr/
+dev-dist/
+*.tsbuildinfo
+.vite/
+
+# Testergebnisse
+coverage/
+playwright-report/
+blob-report/
+test-results/
+*.log
+
+# Lokale Konfiguration und Zugangsdaten
+.vercel
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+spielblock-*.json
+phase10-super-punkte-rechner-*.json
+
+# Entwicklungsumgebung
+.DS_Store
+.idea/
+.vscode/
+.claude/
+.agents/
+.worktrees/
