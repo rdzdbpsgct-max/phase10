@@ -18,18 +18,27 @@ Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus
 
 ### Sprachansagen
 
-Öffne vor Spielbeginn **Einstellungen → Sprachansagen** oder tippe während der Partie auf das Reglersymbol neben dem Lautsprecher. In der [Handyansicht](docs/sprachansagen.png) siehst du die verfügbaren Einstellungen.
+Öffne vor Spielbeginn **Einstellungen → Sprachansagen** oder tippe während der Partie auf das Reglersymbol neben dem Lautsprecher. Unter **[Inhalte](docs/ansage-inhalte.png)** wählst du aus, was die App nach jeder Runde vorliest.
+
+- **Rundensieger** nennt die Person mit null Restpunkten.
+- **Platzierungen** kannst du ausschalten, auf **Nur Führung** begrenzen oder mit **Alle Plätze** die gesamte Rangliste hören. Gleichstände behalten die Platznummer vom Spieltisch. Bei aktivierten Platzierungen nennt die App am Ende den Gesamtsieg.
+- **Punkte** und **Phasen** lassen sich einzeln wählen. Du hörst die Gesamtpunkte und die aktuelle Phase je Person in Rangfolge. Am Spielende und für ausgeschiedene Plätze im Stechen nennt die App die Anzahl der geschafften Phasen.
+- **Wer gibt** und **Wer anfängt** kannst du getrennt auswählen. Beide Ansagen entfallen am Spielende.
+
+Voreingestellt sind Rundensieg, Führung, Geber und Startspieler. Der Beispieltext und die **Testansage** folgen deiner Auswahl sofort. **Speichern** übernimmt sie auch für die manuelle Wiederholung. Wenn ihr eine Pause von den automatischen Ansagen wollt, schaltet sie am Spieltisch aus. Die Inhaltsauswahl bleibt erhalten.
+
+Unter **[Stimme & Tempo](docs/sprachansagen.png)** passt du die Wiedergabe an.
 
 1. Wähle eine lokale deutsche **Stimme** aus. **Automatisch** nutzt die erste passende Stimme auf diesem Gerät. Fehlt deine Auswahl vorübergehend, springt die erste verfügbare deutsche Stimme ein.
 2. Stelle die **Lautstärke** von 0 bis 100 % und das **Sprechtempo** von 0,5× bis 2,0× ein. 0 % schaltet die Ansagen stumm. Die Lautstärke anderer Apps bleibt unverändert.
-3. Mit **Testansage abspielen** hörst du ein Beispiel, auch bei ausgeschalteter Automatik. Du kannst es jederzeit stoppen. **Standardwerte** stellt die automatische Stimmenwahl, 100 % und 1,0× zur Probe ein.
+3. Mit **Testansage abspielen** hörst du ein Beispiel, auch bei ausgeschalteter Automatik. Du kannst es jederzeit stoppen. **Standardwerte** setzt nur den geöffneten Bereich zurück.
 4. **Speichern** übernimmt die Auswahl für manuelle und automatische Ansagen in diesem Browser. Das Kreuz verwirft die Änderungen. Die Spracheinstellungen bleiben außerhalb der Spielstandssicherung und der QR-Freigabe.
 
 ### Nach jeder Runde
 
 Schalte als Spielleitung **Automatische Ansagen** neben dem Lautsprecher ein. Auf schmalen Bildschirmen heißt der Schalter im Tischmodus **Auto**. Er ist anfangs aus. Das Gerät merkt sich die Wahl auch für die nächste Partie. Du brauchst eine lokale deutsche Stimme im Browser. Mit der Lautsprechertaste kannst du eine Ansage wiederholen oder stoppen.
 
-Nach **Runde abschließen** hört ihr, wer die Runde gewonnen hat, wer insgesamt führt, wer als Nächstes gibt und wer beginnt. Bei Gleichstand nennt die App alle Führenden. Für ein Stechen berücksichtigt sie nur die aktiven Plätze. Am Spielende nennt sie den Rundensieg und den Gesamtsieg. Neuladen, Korrekturen und Rücknahmen bleiben stumm. Auf den per QR-Code verbundenen Geräten startet keine automatische Ansage.
+Nach **Runde abschließen** hört ihr die ausgewählten Angaben zur bestätigten Wertung. Im Stechen geben und beginnen nur die aktiven Plätze. Neuladen, Korrekturen und Rücknahmen bleiben stumm. Auf den per QR-Code verbundenen Geräten startet keine automatische Ansage.
 
 ### Runde werten
 

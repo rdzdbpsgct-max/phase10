@@ -487,7 +487,7 @@ export default function Table({
     const next = { ...game, rounds: [...rounds, round], draft: emptyDraft(game.players) }
     save(next)
     // Direkt im bestätigten Klick, damit auch der Wechsel zum Endstand nur einmal spricht.
-    if (speech.automatic) speech.speak(liveScore(next), roundWinner(round))
+    if (speech.automatic) speech.play(speech.announcement(liveScore(next), roundWinner(round)))
     else speech.stop()
     window.scrollTo(0, 0)
   }

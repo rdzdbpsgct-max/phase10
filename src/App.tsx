@@ -246,7 +246,7 @@ function Preferences({
           >
             <Volume2 size={21} />
             <span>
-              Sprachansagen<small>Stimme, Lautstärke und Sprechtempo</small>
+              Sprachansagen<small>Inhalte, Stimme, Lautstärke und Tempo</small>
             </span>
             <ChevronRight size={20} />
           </button>

@@ -1,11 +1,9 @@
 import { useState, type CSSProperties } from 'react'
-import { AudioLines, Check, Gauge, Play, RotateCcw, Square, Volume2, VolumeX } from 'lucide-react'
+import { AudioLines, Check, Gauge, Play, RotateCcw, Square, Volume2, VolumeX, ListChecks } from 'lucide-react'
 import type { HostAnnouncements } from './Announce'
-import { defaults, voiceFor, voiceId, type SpeechSettings } from './speechSettings'
+import { SpeechContents, sampleAnnouncement } from './SpeechContents'
+import { defaults, hasContent, voiceFor, voiceId, type SpeechSettings } from './speechSettings'
 import { Modal } from './ui'
-
-const sample =
-  'Spieler drei gewinnt die Runde und liegt in Führung. Spieler zwei gibt die Karten. Spieler drei beginnt.'
 
 const regions = new Intl.DisplayNames('de', { type: 'region' })
 
@@ -50,7 +48,10 @@ function Slider({ label, icon: Icon, min, max, step, value, display, change }: S
 export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
   const { available, voices, closeSettings, speaking, failed, stop } = speech
   const [draft, setDraft] = useState(speech.settings)
-  const { voice, volume, rate } = draft
+  const [contents, setContents] = useState(false)
+  const { voice, volume, rate, content } = draft
+  const valid = hasContent(content)
+  const sample = sampleAnnouncement(content)
   const selected = voiceFor(voices, voice)
   const missing = voice && selected && voiceId(selected) !== voice
 
@@ -62,62 +63,84 @@ export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
   return (
     <Modal title="Sprachansagen" close={() => closeSettings()}>
       <div className="speech-form">
-        <label>
-          <span>
-            <AudioLines size={20} />
-            Stimme
-          </span>
-          <select
-            value={voice}
-            disabled={!available}
-            onChange={(event) => update({ voice: event.currentTarget.value })}
-          >
-            <option value="">
-              {available ? 'Automatisch · ' + (voices[0].name || voices[0].lang) : 'Keine Stimme verfügbar'}
-            </option>
-            {missing && (
-              <option value={voice} disabled>
-                Gespeicherte Stimme fehlt
-              </option>
-            )}
-            {voices.map((item) => (
-              <option key={voiceId(item)} value={voiceId(item)}>
-                {voiceLabel(item)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <small>
-          {!available
-            ? 'Installiere eine deutsche Stimme auf diesem Gerät und öffne die App erneut.'
-            : missing
-              ? 'Bis sie wieder verfügbar ist, hörst du ' + voiceLabel(selected) + '.'
-              : 'Deutsche Stimmen auf diesem Gerät.'}
-        </small>
-        <Slider
-          label="Lautstärke"
-          icon={volume ? Volume2 : VolumeX}
-          min={0}
-          max={100}
-          step={1}
-          value={volume}
-          display={volume + ' %'}
-          change={(volume) => update({ volume })}
-        />
-        <Slider
-          label="Sprechtempo"
-          icon={Gauge}
-          min={0.5}
-          max={2}
-          step={0.1}
-          value={rate}
-          display={rate.toFixed(1).replace('.', ',') + '×'}
-          change={(rate) => update({ rate })}
-        />
+        <div className="segmented speech-tabs" role="group" aria-label="Ansage einstellen">
+          <button type="button" aria-pressed={!contents} onClick={() => setContents(false)}>
+            <AudioLines size={18} /> Stimme &amp; Tempo
+          </button>
+          <button type="button" aria-pressed={contents} onClick={() => setContents(true)}>
+            <ListChecks size={19} /> Inhalte
+          </button>
+        </div>
+        {contents ? (
+          <SpeechContents content={content} change={(content) => update({ content })} sample={sample} />
+        ) : (
+          <>
+            <label>
+              <span>
+                <AudioLines size={20} />
+                Stimme
+              </span>
+              <select
+                value={voice}
+                disabled={!available}
+                onChange={(event) => update({ voice: event.currentTarget.value })}
+              >
+                <option value="">
+                  {available
+                    ? 'Automatisch · ' + (voices[0].name || voices[0].lang)
+                    : 'Keine Stimme verfügbar'}
+                </option>
+                {missing && (
+                  <option value={voice} disabled>
+                    Gespeicherte Stimme fehlt
+                  </option>
+                )}
+                {voices.map((item) => (
+                  <option key={voiceId(item)} value={voiceId(item)}>
+                    {voiceLabel(item)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {!available
+                ? 'Installiere eine deutsche Stimme auf diesem Gerät und öffne die App erneut.'
+                : missing
+                  ? 'Bis sie wieder verfügbar ist, hörst du ' + voiceLabel(selected) + '.'
+                  : 'Deutsche Stimmen auf diesem Gerät.'}
+            </small>
+            <Slider
+              label="Lautstärke"
+              icon={volume ? Volume2 : VolumeX}
+              min={0}
+              max={100}
+              step={1}
+              value={volume}
+              display={volume + ' %'}
+              change={(volume) => update({ volume })}
+            />
+            <Slider
+              label="Sprechtempo"
+              icon={Gauge}
+              min={0.5}
+              max={2}
+              step={0.1}
+              value={rate}
+              display={rate.toFixed(1).replace('.', ',') + '×'}
+              change={(rate) => update({ rate })}
+            />
+          </>
+        )}
+        {!valid && (
+          <p className="error" role="alert">
+            Wähle unter „Inhalte“ mindestens eine Angabe aus.
+          </p>
+        )}
+        {contents && !available && <small>Für die Wiedergabe fehlt eine lokale deutsche Stimme.</small>}
         <button
           type="button"
           className="secondary speech-preview"
-          disabled={!speaking && (!available || !volume)}
+          disabled={!speaking && (!valid || !available || !volume)}
           onClick={() => (speaking ? stop() : speech.play(sample, draft))}
         >
           {speaking ? <Square size={16} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
@@ -130,10 +153,14 @@ export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
           </p>
         )}
         <div className="speech-actions">
-          <button type="button" className="text-btn" onClick={() => update(defaults)}>
+          <button
+            type="button"
+            className="text-btn"
+            onClick={() => update(contents ? { content: defaults.content } : { ...defaults, content })}
+          >
             <RotateCcw size={17} /> Standardwerte
           </button>
-          <button type="button" className="primary" onClick={() => closeSettings(draft)}>
+          <button type="button" className="primary" disabled={!valid} onClick={() => closeSettings(draft)}>
             <Check size={19} /> Speichern
           </button>
         </div>

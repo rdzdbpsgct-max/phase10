@@ -54,10 +54,10 @@ function useSpeech(settings: SpeechSettings = defaults) {
     }
   }, [])
 
-  function play(text: string, options: SpeechSettings) {
+  function play(text: string, options = settings) {
     stop()
     const voice = voiceFor(voices, options.voice)
-    if (!voice || !options.volume) return
+    if (!text || !voice || !options.volume) return
     try {
       const line = new SpeechSynthesisUtterance(text)
       line.voice = voice
@@ -83,8 +83,8 @@ function useSpeech(settings: SpeechSettings = defaults) {
     }
   }
 
-  function speak(score: LiveScore, lastWinner?: string) {
-    play(roundAnnouncement(score, lastWinner), settings)
+  function announcement(score: LiveScore, lastWinner?: string) {
+    return roundAnnouncement(score, lastWinner, settings.content)
   }
   return {
     voices,
@@ -93,7 +93,7 @@ function useSpeech(settings: SpeechSettings = defaults) {
     speaking,
     failed,
     play,
-    speak,
+    announcement,
     stop,
   }
 }
@@ -139,8 +139,9 @@ export type HostAnnouncements = ReturnType<typeof useHostAnnouncements>
 type Props = { score: LiveScore; lastWinner?: string }
 
 function Playback({ speech, score, lastWinner }: Props & { speech: Speech }) {
-  const { speaking, stop, speak } = speech
-  if ((!speech.available || speech.muted) && !speaking) return null
+  const { speaking, stop, play } = speech
+  const text = speech.announcement(score, lastWinner)
+  if ((!speech.available || speech.muted || !text) && !speaking) return null
   const title = speaking ? 'Ansage stoppen' : score.winner !== null ? 'Endstand ansagen' : 'Runde ansagen'
   return (
     <button
@@ -148,7 +149,7 @@ function Playback({ speech, score, lastWinner }: Props & { speech: Speech }) {
       className="icon-btn voice-play"
       aria-label={title}
       title={title}
-      onClick={() => (speaking ? stop() : speak(score, lastWinner))}
+      onClick={() => (speaking ? stop() : play(text))}
     >
       {speaking ? <Square size={18} /> : <Volume2 size={21} />}
       <span>{speaking ? 'Stopp' : 'Ansage'}</span>
@@ -168,7 +169,7 @@ export function HostVoice({ speech, score, lastWinner }: Props & { speech: HostA
           aria-label="Automatische Ansagen"
           aria-checked={automatic}
           disabled={!available && !automatic}
-          title="Ergebnis und nächste Runde automatisch ansagen"
+          title="Gewählte Inhalte nach jeder Runde ansagen"
           onClick={toggle}
         >
           <i aria-hidden="true" />
