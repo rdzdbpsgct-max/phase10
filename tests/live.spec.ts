@@ -96,6 +96,56 @@ async function requestSeat(context: BrowserContext, url: URL, seat: number) {
   }
 }
 
+test('Nur der Spieltisch meldet die letzte QR-Punkteingabe und nimmt den Hinweis beim Leeren zurück', async ({
+  browser,
+  page,
+}) => {
+  const guest = await browser.newContext()
+  try {
+    const { button, url } = await openShare(page, guest)
+    const { phone, phase, points, send } = await requestSeat(guest, url, 2)
+    await button('Spieler 2 zulassen').click()
+    const overview = page.getByRole('group', { name: 'Punkteeingaben' })
+    const missing = overview.getByRole('button', { name: 'Spieler 2 – Punkte fehlen' })
+    const captured = overview.getByRole('button', { name: 'Spieler 2 – Punkte erfasst' })
+    const message = 'Du kannst die Runde abschließen.'
+    const ready = page.getByRole('status').filter({ hasText: message })
+    await score(page, 1).fill('0')
+    await score(page, 3).fill('10')
+    await score(page, 4).fill('7')
+    await expect(overview.getByRole('button', { name: 'Spieler 4 – Punkte prüfen' })).toBeVisible()
+    await score(page, 4).fill('20')
+    await expect(missing).toBeVisible()
+
+    await phase.click()
+    await send.click()
+    await expect(button('Phase ausgelegt von Spieler 2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(missing).toBeVisible()
+    await expect(ready).toBeHidden()
+
+    await points.fill('15')
+    await expect(missing).toBeVisible()
+    await send.click()
+    await expect(captured).toBeVisible()
+    await expect(ready).toBeVisible()
+    await expect(phone.getByText('Eintrag am Spieltisch angekommen.')).toBeVisible()
+    await expect(phone.getByText(message)).toHaveCount(0)
+    await expect(phone.getByRole('group', { name: 'Punkteeingaben' })).toHaveCount(0)
+    await expect(phone.getByRole('button', { name: 'Runde abschließen' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Runde 1', exact: true })).toBeVisible()
+
+    await points.clear()
+    await send.click()
+    await expect(missing).toBeVisible()
+    await expect(captured).toHaveCount(0)
+    await expect(ready).toBeHidden()
+    await expect(score(page, 2)).toHaveValue('')
+    await expect(page.getByRole('heading', { name: 'Runde 1', exact: true })).toBeVisible()
+  } finally {
+    await guest.close()
+  }
+})
+
 test('Freigegebener Sitz bleibt nach Rangwechsel erhalten und lässt sich wieder entziehen', async ({
   browser,
   page,

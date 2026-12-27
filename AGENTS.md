@@ -44,6 +44,7 @@ GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung
 - Änderungen am Protokoll einschließlich Korrekturen und Rücknahme erneuern alle Sitzversionen. Eigene Entwürfe müssen andere Sitze unberührt lassen. `flushSync` übernimmt jeden Handyeintrag vor der nächsten Nachricht. Ältere Verbindungen ohne Eingabeunterstützung bleiben schreibgeschützt.
 - `tests/live.spec.ts` ersetzt nur die Vermittlung und nutzt lokale WebRTC-Kanäle. Bei CSP-Änderungen die Vorschau neu starten. Für geräteübergreifende Tests die HTTPS-Adresse verwenden.
 - `roundIssues` prüft die Wertung beim Eingeben, Korrigieren und Einlesen. Beim Stechen zählen nur aktive Sitze für die Pflichtangaben und die genau eine Null. Inaktive Sitze tragen 0 Punkte ohne Haken.
+- Die Spielleiterübersicht in `Table.tsx` leitet den Status aus den Restpunkten und `roundIssues` ab. Auch bei einer fehlenden Null können alle Felder befüllt sein. Der Abschlusshinweis darf nur bei fehlerfreier Runde erscheinen.
 - Die klassische Jokerwertung beträgt 25 Punkte. Für andere Ausgaben kann vor dem Start 20 gewählt werden.
 - Bei Speicheränderungen Migration für `spielblock-v1` vorsehen. Keine echten Namen, Sicherungen, Zugangsdaten oder Vercel-IDs einchecken.
 - Auf WebKit brauchen die Spielereingaben eine explizit schrumpfbare Grid-Spalte. Alle Änderungen bei 390 und 820 Pixel Breite sowie im hellen und dunklen Modus prüfen.

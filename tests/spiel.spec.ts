@@ -4,6 +4,9 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const points = (page: Page, player: string) => page.getByLabel('Restpunkte für ' + player, { exact: true })
 const done = (page: Page, player: string) => button(page, 'Phase ausgelegt von ' + player)
 
+const entries = (page: Page) => page.getByRole('group', { name: 'Punkteeingaben', exact: true })
+const ready = (page: Page) => page.getByRole('status').filter({ hasText: 'Du kannst die Runde abschließen.' })
+
 async function twoPlayers(page: Page) {
   await button(page, 'Spieler 4 entfernen').click()
   await button(page, 'Spieler 3 entfernen').click()
@@ -65,6 +68,47 @@ for (const mode of ['Klassisch', '10 Runden']) {
   })
 }
 
+test('Spielleitung sieht fehlende, erfasste und fehlerhafte Punkte und springt zum richtigen Feld', async ({
+  page,
+}) => {
+  await twoPlayers(page)
+  await button(page, 'Spiel starten').click()
+  const status = (name: string) => entries(page).getByRole('button', { name, exact: true })
+  await expect(entries(page).getByRole('button')).toHaveCount(2)
+  await status('Rot – Punkte fehlen').click()
+  await expect(points(page, 'Rot')).toBeFocused()
+  await points(page, 'Rot').fill('15')
+  await points(page, 'Blau').fill('5')
+  await expect(status('Rot – Punkte erfasst')).toBeVisible()
+  await expect(ready(page)).toHaveCount(0)
+  await expect(page.getByRole('status')).toContainText('Für den Rundensieg fehlt noch die 0.')
+
+  await points(page, 'Blau').fill('0')
+  await expect(ready(page)).toBeVisible()
+  await points(page, 'Rot').clear()
+  await expect(status('Rot – Punkte fehlen')).toBeVisible()
+  await expect(ready(page)).toHaveCount(0)
+  await points(page, 'Rot').fill('7')
+  await expect(status('Rot – Punkte prüfen')).toBeVisible()
+  await expect(ready(page)).toHaveCount(0)
+  await points(page, 'Rot').fill('0')
+  await expect(status('Rot – Punkte prüfen')).toBeVisible()
+  await expect(status('Blau – Punkte prüfen')).toBeVisible()
+  await expect(ready(page)).toHaveCount(0)
+
+  await points(page, 'Rot').fill('10')
+  await expect(ready(page)).toBeVisible()
+  await ready(page).getByRole('button').click()
+  await expect(button(page, 'Runde abschließen')).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Runde 1' })).toBeVisible()
+  await button(page, 'Runde abschließen').click()
+  await expect(page.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
+  await expect(ready(page)).toHaveCount(0)
+  await expect(entries(page).getByRole('button', { name: /Punkte fehlen$/ })).toHaveCount(2)
+  await status('Rot – Punkte fehlen').click()
+  await expect(points(page, 'Rot')).toBeFocused()
+})
+
 test('Fehler unterscheiden fehlende Restpunkte, keine Null und mehrere Nullen', async ({ page }) => {
   await twoPlayers(page)
   await button(page, 'Spiel starten').click()
@@ -92,7 +136,9 @@ test('Fehler unterscheiden fehlende Restpunkte, keine Null und mehrere Nullen', 
   await expect(alert).toHaveCount(0)
 })
 
-test('Korrektur prüft die Null und aktualisiert den ersten Platz ohne Eingaben zu vertauschen', async ({ page }) => {
+test('Korrektur prüft die Null und aktualisiert den ersten Platz ohne Eingaben zu vertauschen', async ({
+  page,
+}) => {
   await twoPlayers(page)
   await button(page, 'Spiel starten').click()
   await points(page, 'Blau').fill('0')
@@ -170,6 +216,8 @@ test('Live-Eingabe, Rechner, Fortsetzen, Korrektur und Rücknahme', async ({ pag
 
 test('Kurzspiel mit Joker-Hausregel, Stechen, Statistik und Revanche', async ({ page }) => {
   await twoPlayers(page)
+  await button(page, 'Spieler hinzufügen').click()
+  await page.getByLabel('Name Spieler 3').fill('Gelb')
   await page.getByRole('button', { name: /Kurzspiel/ }).click()
   await page.getByLabel('Zielphase').selectOption('2')
   await button(page, 'Weitere Optionen').click()
@@ -185,12 +233,16 @@ test('Kurzspiel mit Joker-Hausregel, Stechen, Statistik und Revanche', async ({ 
   ]) {
     await points(page, out).fill('0')
     await points(page, other).fill('20')
+    await points(page, 'Gelb').fill('5')
     await done(page, other).click()
     await button(page, 'Runde abschließen').click()
   }
   await expect(page.getByRole('heading', { name: 'Stechen' })).toBeVisible()
+  await expect(entries(page).getByRole('button')).toHaveCount(2)
+  await expect(entries(page).getByRole('button', { name: /Gelb/ })).toHaveCount(0)
   await points(page, 'Blau').fill('0')
   await points(page, 'Rot').fill('5')
+  await expect(ready(page)).toBeVisible()
   await button(page, 'Runde abschließen').click()
   await expect(page.getByRole('heading', { name: 'Blau gewinnt!' })).toBeVisible()
   await button(page, 'Partien').click()

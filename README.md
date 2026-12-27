@@ -6,7 +6,7 @@ Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Kü
 
 ![Startseite mit Spielerliste und Spielmodi](docs/start.png)
 
-[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Live-Ansicht](docs/live.png) · [Eigener Eintrag](docs/mitspielen.png)
+[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Abschlussbereite Runde](docs/rundenabschluss.png) · [Live-Ansicht](docs/live.png) · [Eigener Eintrag](docs/mitspielen.png)
 
 ## Am Spieltisch
 
@@ -15,6 +15,8 @@ Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Kü
 3. **Auslegen abhaken.** Ein Tipp auf die Phase zeigt ein Kartenbeispiel. Ein Tipp auf den Namen öffnet den persönlichen Verlauf und die Namenskorrektur.
 4. **Restkarten zählen.** Tragt die Strafpunkte ein oder nutzt den Rechner neben dem Punktefeld. Wer die letzte Karte ablegt, bekommt als einzige Person 0 Punkte. Der Haken wird automatisch gesetzt. Fehlen Punkte, ist ein Wert ungültig oder steht die Null mehrfach im Spielstand, markiert die App die betroffenen Felder. Fehlt die Null, fragt sie nach dem Rundensieg. „Zur Eingabe“ führt zum ersten markierten Feld.
 5. **Runde abschließen.** Erst wenn alle aktiven Spieler einen gültigen Eintrag haben und genau eine Null vergeben ist, wechselt der Geber. Die App berechnet Phasen, Plätze und ein mögliches Stechen. Über den Verlauf könnt ihr die letzte Runde zurücknehmen oder einzelne Runden korrigieren. Spätere Ergebnisse werden neu berechnet. Bei widersprüchlichen Ergebnissen korrigiert zuerst die jüngste betroffene Runde.
+
+Der Spielleiter sieht über der **Rangliste** für jeden aktiven Spieler den Status **Fehlt**, **Erfasst** oder **Prüfen**. Ein Tipp auf den Namen in der Übersicht führt direkt zum Punktefeld. Ein Phasenhaken allein lässt das Feld offen. Sobald alle gültigen Punkte vorliegen und genau eine Person 0 hat, erscheint ein grüner Hinweis. Ein Tipp darauf springt zur Schaltfläche **Runde abschließen**. Erst der Spielleiter bestätigt den Abschluss.
 
 Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den ersten Platz oben. Im klassischen Spiel und Kurzspiel zählen zuerst die geschafften Phasen, dann die wenigsten Gesamtpunkte. Bei „10 Runden“ zählen allein die Punkte. Bei Gleichstand teilen sich mehrere Personen einen Platz. Während der Eingabe bleiben die Zeilen stabil. Die Sitzfolge für den Geberwechsel bleibt erhalten.
 

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import {
   Award,
+  ArrowDown,
   Calculator,
   Check,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   History,
   CircleAlert,
   CircleCheck,
+  Clock3,
   Crown,
   Pencil,
   Plus,
@@ -24,12 +26,13 @@ import { Modal } from './ui'
 import { useSharing } from './Live'
 
 type Actions = { game: Match; save: (match: Match) => void }
+type Progress = { unresolved: Set<number>; ready: boolean; showAction: () => void }
 type Inputs = {
   game: Match
   board: Board
   draft: Draft
   change: (draft: Draft) => void
-  detailed?: boolean
+  progress?: Progress
   issues: RoundIssue[]
   inspect?: (index: number) => void
   playing?: number[]
@@ -47,6 +50,7 @@ function useRoundEntry(board: Board, draft: Draft) {
       : { done: false, points: 0 },
   )
   const issues = roundIssues(board, round)
+  const unresolved = new Set(issues.flatMap((issue) => issue.seats))
   function validate() {
     setAttempted(issues.length > 0)
     return issues.length ? null : round
@@ -55,12 +59,82 @@ function useRoundEntry(board: Board, draft: Draft) {
     validate,
     issues: attempted ? issues : [],
     ready: issues.length === 0,
-    entered: board.active.filter((i) => draft[i].score !== '').length,
+    unresolved,
+    entered: board.active.length - unresolved.size,
     reset: () => setAttempted(false),
   }
 }
 
-function Fields({ game, board, draft, change, detailed, issues, inspect, playing }: Inputs) {
+const pointStates = {
+  missing: { icon: Clock3, label: 'Fehlt', description: 'Punkte fehlen' },
+  entered: { icon: CircleCheck, label: 'Erfasst', description: 'Punkte erfasst' },
+  invalid: { icon: CircleAlert, label: 'Prüfen', description: 'Punkte prüfen' },
+}
+
+function EntryOverview({
+  game,
+  rows,
+  progress,
+  focusPoints,
+}: {
+  game: Match
+  rows: Board['standings']
+  progress: Progress
+  focusPoints: (seat: number) => void
+}) {
+  return (
+    <>
+      <div className="entry-overview" role="group" aria-label="Punkteeingaben">
+        {rows.map(({ index }) => {
+          const name = game.players[index]
+          const state =
+            game.draft[index].score === ''
+              ? 'missing'
+              : progress.unresolved.has(index)
+                ? 'invalid'
+                : 'entered'
+          const { icon: Icon, label, description } = pointStates[state]
+          return (
+            <button
+              key={index}
+              className={'entry-person ' + state}
+              aria-label={name + ' – ' + description}
+              title={'Zum Punktefeld von ' + name}
+              onClick={() => focusPoints(index)}
+            >
+              <strong>{name}</strong>
+              <span>
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div role="status" aria-atomic="true" className="round-notice">
+        {progress.ready ? (
+          <button className="round-ready" onClick={progress.showAction} title="Zum Rundenabschluss">
+            <CircleCheck size={23} aria-hidden="true" />
+            <span>
+              <strong>Alle Punkte sind da.</strong> Du kannst die Runde abschließen.
+            </span>
+            <ArrowDown size={20} aria-hidden="true" />
+          </button>
+        ) : (
+          progress.unresolved.size === 0 && (
+            <p className="round-zero">
+              <CircleAlert size={20} aria-hidden="true" />
+              Für den Rundensieg fehlt noch die 0.
+            </p>
+          )
+        )}
+      </div>
+    </>
+  )
+}
+
+function Fields({ game, board, draft, change, issues, inspect, playing, progress }: Inputs) {
+  const detailed = !!progress
   const [counter, setCounter] = useState<number | null>(null)
   const [example, setExample] = useState<number | null>(null)
   const alertId = useId()
@@ -70,8 +144,9 @@ function Fields({ game, board, draft, change, detailed, issues, inspect, playing
   const rows = board.active.map((seat) => board.standings[seat]).sort((a, b) => a.rank - b.rank)
   const hasLeader = rows.some((row) => row.rank > 1)
 
-  function focusIssue() {
-    const field = container.current?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+  function focusPoints(seat?: number) {
+    const target = seat === undefined ? 'input[aria-invalid="true"]' : 'input[data-seat="' + seat + '"]'
+    const field = container.current?.querySelector<HTMLInputElement>(target)
     field?.focus({ preventScroll: true })
     field?.scrollIntoView({ block: 'center' })
   }
@@ -88,6 +163,7 @@ function Fields({ game, board, draft, change, detailed, issues, inspect, playing
   }
   return (
     <div ref={container} className={detailed ? 'results' : 'compact-fields'}>
+      {progress && <EntryOverview game={game} rows={rows} progress={progress} focusPoints={focusPoints} />}
       {detailed && (
         <div className="score-row row-title">
           <span>Spieler</span>
@@ -155,6 +231,7 @@ function Fields({ game, board, draft, change, detailed, issues, inspect, playing
             </button>
             <div className="points">
               <input
+                data-seat={i}
                 type="text"
                 inputMode="numeric"
                 placeholder="–"
@@ -194,7 +271,7 @@ function Fields({ game, board, draft, change, detailed, issues, inspect, playing
                 {seats.length > 0 && <strong>{seats.map((seat) => game.players[seat]).join(', ')}</strong>}
               </div>
             ))}
-            {invalid.size > 0 && <button onClick={focusIssue}>Zur Eingabe</button>}
+            {invalid.size > 0 && <button onClick={() => focusPoints()}>Zur Eingabe</button>}
           </div>
         </div>
       )}
@@ -362,8 +439,13 @@ export default function Table({
   const { winner, tiebreak } = board
   const entry = useRoundEntry(board, game.draft)
   const [detail, setDetail] = useState<number | null>(null)
+  const finish = useRef<HTMLButtonElement>(null)
   if (!visible) return null
   const { rounds, rules } = game
+  function showAction() {
+    finish.current?.focus({ preventScroll: true })
+    finish.current?.scrollIntoView({ block: 'center' })
+  }
   function commit() {
     const round = entry.validate()
     if (!round) return
@@ -408,22 +490,13 @@ export default function Table({
                 Spielstand
               </h2>
               <span className={entry.ready ? 'entry-status ready' : 'entry-status'} aria-live="polite">
-                {entry.ready ? (
-                  <>
-                    <CircleCheck size={18} />
-                    Vollständig
-                  </>
-                ) : (
-                  <>
-                    {entry.entered} von {board.active.length} erfasst
-                  </>
-                )}
+                {entry.entered} von {board.active.length} erfasst
               </span>
             </div>
             <Fields
               game={game}
               board={board}
-              detailed
+              progress={{ unresolved: entry.unresolved, ready: entry.ready, showAction }}
               playing={share.playing}
               issues={entry.issues}
               inspect={setDetail}
@@ -435,7 +508,7 @@ export default function Table({
                 Markiere ausgelegte Phasen. Wer die letzte Karte abgelegt hat, erhält <b>0 Punkte</b> und
                 automatisch einen Haken.
               </p>
-              <button className="primary" onClick={commit}>
+              <button ref={finish} className="primary" onClick={commit}>
                 <Check strokeWidth={3} size={20} />
                 Runde abschließen
               </button>
