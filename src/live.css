@@ -1,0 +1,76 @@
+/* Freigabe am Spieltisch */
+.game-actions, .invite-url, .spectator-total, .watch-header, .watch-live, .watch-hint, .watch-draft, .watch-draft span {
+  display:flex; align-items:center; gap:9px;
+}
+.secondary.share-button { color:var(--blue); background:color-mix(in srgb,var(--blue) 9%,var(--panel)); border-color:color-mix(in srgb,var(--blue) 32%,var(--border)); }
+.share-button.online { color:var(--good); background:color-mix(in srgb,var(--good) 9%,var(--panel)); border-color:color-mix(in srgb,var(--good) 32%,var(--border)); }
+.share-button.failed { color:var(--bad); }
+.live-dot { width:8px; height:8px; border-radius:50%; background:currentColor; box-shadow:0 0 0 4px color-mix(in srgb,currentColor 12%,transparent); }
+.invite-wait,.watch-status { display:flex; align-items:center; flex-direction:column; gap:12px; text-align:center; }
+.invite-wait { padding:40px 0; color:var(--blue); }
+.invite-qr { display:block; margin:17px auto; width:min(100%,252px); height:auto; border-radius:14px; background:white; }
+.invite-url { border-radius:12px; border:1px solid var(--line); background:var(--field); }
+.invite-url input { flex:1; padding:10px 0 10px 12px; font-size:16px; }
+.invite-url .icon-btn { color:var(--blue); }
+.spectator-total { justify-content:center; color:var(--good); margin:16px auto 10px; font-weight:550; }
+.share-note { font-size:14px; }
+.stay-awake { display:flex; align-items:center; gap:9px; font-size:15px; cursor:pointer; min-height:44px; margin-top:4px; }
+.stay-awake input { width:18px; height:18px; accent-color:var(--blue); }
+.invite-actions { display:flex; flex-wrap:wrap-reverse; gap:4px 10px; align-items:center; justify-content:space-between; margin-top:12px; }
+.text-btn.end-sharing { color:var(--bad); }
+.invite-actions .primary { padding-inline:15px; }
+@media(max-width:390px) {
+  .invite-actions .primary { padding-inline:12px; font-size:15px; }
+  .invite-actions .end-sharing { gap:4px; }
+}
+@media(max-width:369px) {
+  .invite-actions > button { width:100%; }
+}
+
+/* Zuschaueransicht */
+.watch-header { min-height:80px; justify-content:space-between; }
+.watch-header .tools { align-items:center; gap:12px; }
+.watch-live { color:var(--good); background:color-mix(in srgb,var(--good) 11%,transparent); font-weight:650; border-radius:99px; padding:6px 13px; }
+.watch-hint { color:var(--muted); font-size:14px; gap:6px; }
+.spectator main { padding-bottom:calc(22px + env(safe-area-inset-bottom)); }
+.spectator h1 { overflow-wrap:anywhere; }
+.panel.watch-status { max-width:540px; margin:clamp(35px,10vh,120px) auto 0; padding-block:34px; }
+.watch-status>svg { color:var(--blue); width:34px; height:34px; }
+.watch-panel h2 > svg { color:var(--gold); }
+.watch-row { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.15fr) minmax(110px,.65fr) minmax(90px,auto); gap:12px; align-items:center; border-top:1px solid var(--border); padding-block:17px; }
+.watch-row:last-child { padding-bottom:0; }
+.watch-row .total { white-space:nowrap; }
+.watch-row .total small { display:inline; font-weight:450; }
+.watch-draft { justify-content:end; }
+.watch-draft span { color:var(--good); font-weight:550; font-size:14px; gap:5px; }
+.watch-draft b { font-size:17px; color:var(--blue); }
+.phase-summary { color:var(--muted); }
+.leave-watch { display:flex; justify-content:center; min-height:44px; margin-top:16px; font-weight:550; }
+@media(max-width:1020px) {
+  .watch-draft { flex-direction:column-reverse; gap:4px; align-items:end; }
+}
+@media(max-width:760px) {
+  .page-title.game-heading { display:grid; grid-template-columns:1fr auto; gap:1px 6px; padding-top:19px; }
+  .game-heading > div:first-child { display:contents; }
+  .game-heading p { grid-column:1 / -1; grid-row:2; margin-top:4px; }
+  .game-heading .new-game { width:44px; padding:0; }
+  .game-heading .new-game span { display:none; }
+  .game-actions { gap:7px; }
+  .watch-header { min-height:63px; }
+  .watch-header .tools { gap:5px; }
+  .watch-hint { font-size:13px; }
+  .watch-row { grid-template-columns:minmax(0,1fr) auto; gap:6px 8px; padding-block:13px; }
+  .watch-row .total { grid-column:2; grid-row:1; font-size:21px; }
+  .watch-row .phase-label { gap:8px; font-size:14px; line-height:1.26; }
+  .watch-row .phase-label > span { min-width:27px; height:31px; font-size:16px; border-radius:7px; }
+  .watch-row .phase-label small { font-size:12px; margin-top:2px; }
+  .watch-draft { gap:1px; }
+  .watch-draft span,.watch-draft small { font-size:13px; }
+  .phase-summary { font-size:15px; }
+}
+@media(max-width:374px) {
+  .game-actions .share-button { padding-inline:8px; }
+  .share-button.online .live-dot { display:none; }
+  .watch-hint svg { display:none; }
+  .spectator-total { font-size:14px; }
+}

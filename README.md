@@ -6,7 +6,7 @@ Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Kü
 
 ![Startseite mit Spielerliste und Spielmodi](docs/start.png)
 
-[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png)
+[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Live-Ansicht für Zuschauer](docs/live.png)
 
 ## Am Spieltisch
 
@@ -20,6 +20,15 @@ Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den e
 
 „Neues Spiel“ lässt die bisherige Partie im Archiv. Über „Partien“ könnt ihr sie fortsetzen, Endstände ansehen oder einzelne Spiele löschen. „Revanche“ startet nach dem Sieg mit denselben Personen und Regeln. Für die Statistik zählen abgeschlossene Partien. Gleiche Namen werden zusammengefasst.
 
+## Live mitlesen per QR-Code
+
+1. Öffnet die [App](https://phase10-super-punkte-rechner.vercel.app/), startet eine Partie oder setzt sie fort und tippt auf **Live teilen**.
+2. Bis zu acht Geräte können den QR-Code mit der Handykamera scannen und den Link öffnen. Alternativ könnt ihr den Link kopieren oder über das Teilen-Menü des Geräts weitergeben. Alle mit dem Link können mitlesen. Teilt ihn nur mit eurer Runde.
+3. Mit **Weiterspielen** schließt ihr das Fenster. Die Zahl neben **Live** zeigt die verbundenen Zuschauer. Auf deren Handys erscheinen Namen, Avatare, aktuelle Phase, Geber, Platz und Gesamtpunkte. Ein Haken und die Werte mit Pluszeichen zeigen laufende Eingaben. Nach Rundenabschluss und Korrekturen aktualisiert sich die Reihenfolge. Nur der Spieltisch kann etwas eintragen.
+4. Tippt am Spieltisch erneut auf **Live** und dann auf **Freigabe beenden**. Auch ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung. Die nächste Freigabe erzeugt einen neuen Link.
+
+Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Browser mit WebRTC. Lasst die App am Spieltisch im Vordergrund. Auf unterstützten Geräten könnt ihr beim Teilen den Bildschirm anlassen. Nach einem kurzen Abbruch verbindet sich die Zuschaueransicht automatisch erneut. Falls das fehlschlägt, prüft die Freigabe und scannt bei Bedarf den neuen Code.
+
 ## Regeln und Wertung
 
 Die zehn Kombinationen und der Ablauf orientieren sich an der [klassischen Mattel-Anleitung GKD74](https://service.mattel.com/instruction_sheets/GKD74-Eng.pdf) und der [mehrsprachigen Anleitung FFY05](https://service.mattel.com/instruction-sheets/files/FFY05%20Phase%2010%20%5BEnglish_French_German_Italian_Dutch%5D%20%5B5LD%5D.PDF). Der Rechner zählt 5 Punkte für 1–9, 10 für 10–12, 15 für Aussetzen und 25 für einen Joker. Die beim [Brettspiele-Magazin](https://www.brettspiele-magazin.de/phase-10/) beschriebene Wertung mit 20 Punkten pro Joker ist als Option verfügbar.
@@ -28,7 +37,9 @@ Klassisch entscheidet zuerst die abgeschlossene Zielphase. Bei mehreren erfolgre
 
 ## Speicherung und Offline-Nutzung
 
-Die App speichert die Eingaben einschließlich der laufenden Runde im lokalen Browserspeicher. Es gibt keine Benutzerkonten, Datenbank oder automatische Gerätesynchronisierung. Auf anderen Geräten oder unter anderen Domains beginnt ein eigener Spielstand. Die App sendet keine Spielernamen oder Punkte an einen Server.
+Die App speichert die Eingaben einschließlich der laufenden Runde im lokalen Browserspeicher. Es gibt keine Benutzerkonten, Datenbank oder automatische Gerätesynchronisierung. Auf anderen Geräten oder unter anderen Domains beginnt ein eigener Spielstand.
+
+Erst bei der Freigabe und beim Öffnen einer Einladung vermittelt PeerJS die Verbindung. Dabei fallen technische Verbindungsdaten wie IP-Adressen an. Der Schlüssel steht im URL-Fragment hinter dem Rautezeichen und wird beim Seitenabruf nicht an Vercel gesendet. Der aktuelle Spielstand läuft über einen verschlüsselten WebRTC-Datenkanal, je nach Netzwerk direkt oder über einen TURN-Server. Das Archiv, frühere Rundenprotokolle und Sicherungen bleiben auf dem Spieltisch. Die Zuschaueransicht speichert den erhaltenen Spielstand nicht im lokalen Archiv.
 
 Über **Einstellungen → Exportieren** erhaltet ihr eine JSON-Datei mit den Spielständen und Einstellungen. Sichert sie vor einem Browser- oder Gerätewechsel. Die Datei enthält die eingetragenen Namen im Klartext und gehört nicht ins Repository. **Importieren** prüft die Sicherung und ersetzt die lokalen Daten erst nach Bestätigung.
 
@@ -71,7 +82,7 @@ npm run test:e2e
 npm audit
 ```
 
-Die Browsertests nutzen den gebauten Ordner `dist`. Sie decken Chromium auf dem Desktop und WebKit mit Touch bei 390 × 844 und 820 × 1180 Pixeln ab. Für eine manuelle [Vorschau des Produktionsbuilds](http://127.0.0.1:4174/) inklusive Offline-Modus genügt nach dem Build folgender Befehl.
+Die Browsertests nutzen den gebauten Ordner `dist`. Sie decken Chromium auf dem Desktop und WebKit mit Touch bei 390 × 844 und 820 × 1180 Pixeln ab. Die Live-Tests ersetzen die PeerJS-Vermittlung lokal und nutzen echte WebRTC-Datenkanäle. Links mit der Adresse `127.0.0.1` funktionieren nur auf demselben Gerät. Für eine manuelle [Vorschau des Produktionsbuilds](http://127.0.0.1:4174/) inklusive Offline-Modus genügt nach dem Build folgender Befehl.
 
 ```bash
 cd "$HOME/Claudeprojekte/phase10"

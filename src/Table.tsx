@@ -20,6 +20,7 @@ import { emptyDraft, modeOf, type Draft, type Match } from './store'
 import { Avatar } from './art'
 import { Counter, Example, phases } from './Rules'
 import { Modal } from './ui'
+import { useSharing } from './Live'
 
 type Actions = { game: Match; save: (match: Match) => void }
 type Inputs = {
@@ -345,15 +346,18 @@ function Timeline({ game, save }: Actions) {
 }
 
 export default function Table({
+  visible,
   game,
   save,
   another,
   replay,
-}: Actions & { another: () => void; replay: () => void }) {
+}: Actions & { visible: boolean; another: () => void; replay: () => void }) {
+  const share = useSharing(game)
   const board = evaluate(game)
   const { winner, tiebreak } = board
   const entry = useRoundEntry(board, game.draft)
   const [detail, setDetail] = useState<number | null>(null)
+  if (!visible) return null
   const { rounds, rules } = game
   function commit() {
     const round = entry.validate()
@@ -362,16 +366,16 @@ export default function Table({
     window.scrollTo(0, 0)
   }
   const action = (
-    <button className="secondary" onClick={another}>
+    <button className="secondary new-game" aria-label="Neues Spiel" onClick={another}>
       <Plus size={19} />
-      Neues Spiel
+      <span>Neues Spiel</span>
     </button>
   )
   return (
     <>
       {winner === null ? (
         <>
-          <div className="page-title">
+          <div className="page-title game-heading">
             <div>
               <h1>{tiebreak ? 'Stechen' : 'Runde ' + (rounds.length + 1)}</h1>
               <p>
@@ -380,7 +384,10 @@ export default function Table({
                 Joker {rules.joker} Pkt.
               </p>
             </div>
-            {action}
+            <div className="game-actions">
+              {share}
+              {action}
+            </div>
           </div>
           {tiebreak && (
             <p className="panel mb-4">
@@ -438,6 +445,7 @@ export default function Table({
               {board.standings[winner].points} Punkte
             </p>
             <div className="flex flex-wrap gap-3 justify-center mt-6">
+              {share}
               {action}
               <button className="primary" onClick={replay}>
                 <RotateCcw size={19} />

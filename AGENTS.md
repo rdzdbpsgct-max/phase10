@@ -8,6 +8,7 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 - `src/game.ts` berechnet Punkte, Phasen, Ränge, Geber und Stechen ausschließlich aus dem Rundenprotokoll.
 - `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
 - `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
+- `src/Live.tsx` zeigt die QR-Freigabe und die schreibgeschützte Ansicht für `#live=`. `src/liveConnection.ts` verbindet bis zu acht Gäste per PeerJS und WebRTC. `src/liveScore.ts` begrenzt und prüft die Anzeigedaten.
 - `src/Rules.tsx` enthält Phasenbeispiele und Rechner. `src/art.tsx` enthält die eigenen SVG-Illustrationen.
 - `vite.config.ts` enthält die PWA-Konfiguration. Die lokale Vorschau nutzt die Header aus `vercel.json`.
 
@@ -38,6 +39,8 @@ GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung
 ## Fallstricke
 
 - Die Sitzindizes bleiben über die Partie konstant. Der Spieltisch sortiert automatisch nach dem Rang der abgerechneten Runden. Eingaben stets über den Sitzindex zuordnen.
+- `Table` bleibt beim Nachlesen der Regeln montiert. Der Partiewechsel beendet die Freigabe über den React-Key. Keine Einladungslinks, QR-Codes oder Schlüssel in Logs, Sicherungen oder Screenshots im Repository. Die Zuschaueransicht darf den lokalen Spielstand weder laden noch verändern.
+- `tests/live.spec.ts` ersetzt nur die Vermittlung und nutzt lokale WebRTC-Kanäle. Bei CSP-Änderungen die Vorschau neu starten. Für geräteübergreifende Tests die HTTPS-Adresse verwenden.
 - `roundIssues` prüft die Wertung beim Eingeben, Korrigieren und Einlesen. Beim Stechen zählen nur aktive Sitze für die Pflichtangaben und die genau eine Null. Inaktive Sitze tragen 0 Punkte ohne Haken.
 - Die klassische Jokerwertung beträgt 25 Punkte. Für andere Ausgaben kann vor dem Start 20 gewählt werden.
 - Bei Speicheränderungen Migration für `spielblock-v1` vorsehen. Keine echten Namen, Sicherungen, Zugangsdaten oder Vercel-IDs einchecken.

@@ -268,6 +268,12 @@ function Preferences({
             Öffne die App einmal online. Auf iPhone und iPad kannst du sie in Safari über „Teilen“ und „Zum
             Home-Bildschirm“ installieren.
           </p>
+          <h3 className="mt-6">Live teilen</h3>
+          <p className="muted mt-2">
+            Für Zuschauer braucht ihr Internet. PeerJS vermittelt die Verbindung. Über WebRTC sehen Gäste mit
+            eurem Link den aktuellen Spielstand inklusive laufender Eingaben. Das Archiv bleibt auf deinem
+            Gerät. Beim Wechsel der Partie endet die Freigabe.
+          </p>
           <a className="mt-4" href="/lizenzen.txt" target="_blank" rel="noreferrer">
             Lizenzen der verwendeten Software
           </a>
@@ -391,22 +397,24 @@ export default function App() {
             gehalten. <button onClick={() => download(data)}>Jetzt sichern</button>
           </p>
         )}
-        {page === 'table' &&
-          (game ? (
-            <Table
-              game={game}
-              key={game.id}
-              save={save}
-              another={newGame}
-              replay={() => begin(start(asSetup(game)))}
-            />
-          ) : (
+        {game ? (
+          <Table
+            visible={page === 'table'}
+            game={game}
+            key={game.id}
+            save={save}
+            another={newGame}
+            replay={() => begin(start(asSetup(game)))}
+          />
+        ) : (
+          page === 'table' && (
             <NewGame
               setup={data.setup}
               change={(setup) => change({ ...data, setup })}
               begin={() => begin(start(data.setup))}
             />
-          ))}
+          )
+        )}
         {page === 'games' && (
           <Archive
             data={data}
