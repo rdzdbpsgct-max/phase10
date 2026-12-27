@@ -14,7 +14,15 @@ Tragt euch in Sitzreihenfolge im Uhrzeigersinn ein. Über das Kartensymbol wähl
 
 Öffnet nach dem Start den **Tischmodus**. Oben steht, wer gibt und wer beginnt. Tippt auf die Karten unter einer Phase, um die Kombination nachzulesen. Die Beispiele zeigen eine mögliche Lösung. Unter **Ausgelegt** könnt ihr die Phase schon während der Runde abhaken.
 
-Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus wach. Wenn der Browser eine lokale deutsche Stimme anbietet, liest die Lautsprechertaste das letzte Rundenergebnis am Spieltisch und die nächste Kartenverteilung vor. Jede Ansage startet erst auf Knopfdruck.
+Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus wach.
+
+### Automatische Ansagen
+
+Schalte als Spielleitung **Automatische Ansagen** neben dem Lautsprecher ein. Auf schmalen Bildschirmen heißt der Schalter im Tischmodus **Auto**. Er ist anfangs aus. Das Gerät merkt sich die Wahl auch für die nächste Partie. Du brauchst eine lokale deutsche Stimme im Browser. Mit der Lautsprechertaste kannst du eine Ansage wiederholen oder stoppen.
+
+Nach **Runde abschließen** hört ihr, wer die Runde gewonnen hat, wer insgesamt führt, wer als Nächstes gibt und wer beginnt. Bei Gleichstand nennt die App alle Führenden. Für ein Stechen berücksichtigt sie nur die aktiven Plätze. Am Spielende nennt sie den Rundensieg und den Gesamtsieg. Neuladen, Korrekturen und Rücknahmen bleiben stumm. Auf den per QR-Code verbundenen Geräten startet keine automatische Ansage.
+
+### Runde werten
 
 1. Tippt auf **Runde werten**, sobald eine Hand leer ist. Wählt den Rundensieger. Die App setzt die Null und den Haken und geht die übrigen Plätze im Uhrzeigersinn durch. Schon erfasste Werte werden übersprungen.
 2. Wählt einen Punktwert, gebt die Zahl direkt ein oder tippt auf **Karten zählen**. Im [Restkartenrechner](docs/restkarten.png) zählt jeder Tipp auf einen Stapel eine Karte. Eine einzelne Karte könnt ihr unten wieder entfernen. Prüft den Haken für die Phase und bestätigt den Eintrag.

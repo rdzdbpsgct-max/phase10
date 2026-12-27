@@ -6,10 +6,16 @@ import { QuickScore, type Scoring } from './QuickScore'
 import { deal } from './tableOrder'
 import type { LiveRow, LiveScore } from './liveScore'
 import { useScreenAwake, type ScreenMode } from './useScreenAwake'
-import { Announce } from './Announce'
+import { GuestVoice, HostVoice, VoiceNotice, type HostAnnouncements } from './Announce'
 import './tableMode.css'
 
-type Host = Scoring & { ready: boolean; commit: () => void; requests: ReactNode; lastWinner?: string }
+type Host = Scoring & {
+  ready: boolean
+  commit: () => void
+  requests: ReactNode
+  lastWinner?: string
+  speech: HostAnnouncements
+}
 type Props = { score: LiveScore; host?: Host; me?: number | null; reminder?: number }
 
 function Turn({ rows }: { rows: LiveRow[] }) {
@@ -40,7 +46,7 @@ export function RoundBar(props: Props) {
   const { score, host } = props
   return (
     <>
-      <div className="turn-strip">
+      <div className="turn-strip" aria-hidden={open || undefined}>
         <Turn rows={score.rows} />
         {host?.lastWinner && (
           <span className="last-hand">
@@ -48,12 +54,22 @@ export function RoundBar(props: Props) {
             {host.lastWinner} gewinnt Runde {score.round - 1}
           </span>
         )}
+        {host && <HostVoice speech={host.speech} score={score} lastWinner={host.lastWinner} />}
         <button className="secondary" onClick={() => setOpen(true)}>
           <Expand size={18} />
           Tischmodus
         </button>
+        {host && <VoiceNotice speech={host.speech} />}
       </div>
-      {open && <TableScreen {...props} close={() => setOpen(false)} />}
+      {open && (
+        <TableScreen
+          {...props}
+          close={() => {
+            if (host && !host.speech.automatic) host.speech.stop()
+            setOpen(false)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -92,7 +108,11 @@ function TableScreen({ score, host, me, reminder, close }: Props & { close: () =
             {title}
           </h2>
           <div className="tools">
-            <Announce key={score.round} score={score} lastWinner={host?.lastWinner} />
+            {host ? (
+              <HostVoice speech={host.speech} score={score} lastWinner={host.lastWinner} />
+            ) : (
+              <GuestVoice key={score.round} score={score} />
+            )}
             {navigator.wakeLock && (
               <button
                 className="icon-btn"
@@ -115,6 +135,7 @@ function TableScreen({ score, host, me, reminder, close }: Props & { close: () =
           </div>
         </div>
         <div className="table-scroll" key={'cards-' + score.round}>
+          {host && <VoiceNotice speech={host.speech} />}
           {awake === 'blocked' && (
             <p role="alert" className="error">
               Dein Gerät kann den Bildschirm gerade nicht wach halten.
@@ -253,8 +274,7 @@ function ScoreCard({
       </div>
       <div className="race-goal">
         <h3>
-          <span>Phase {phase}</span>{' '}
-          {phases[phase - 1].title}
+          <span>Phase {phase}</span> {phases[phase - 1].title}
         </h3>
         <button
           className="goal-example"

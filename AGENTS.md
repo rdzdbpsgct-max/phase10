@@ -9,6 +9,7 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 - `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
 - `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
 - `src/TableMode.tsx` zeigt den Tischmodus aus `LiveScore`. Nur die Spielleitung übergibt die Aktionen für `src/QuickScore.tsx`. `src/tableOrder.ts` ermittelt den nächsten aktiven Sitz im Uhrzeigersinn. Ansagen verwenden ausschließlich lokale deutsche Stimmen.
+- `src/Announce.tsx` hält die optionale Sprachausgabe der Spielleitung pro Gerät. Nur ein gültiger Abschluss in `Table.commit` startet sie automatisch. `src/roundAnnouncement.ts` verwendet den neu gewerteten Stand und den aktiven Null-Sitz. Kein Auslösen durch Laden oder Korrigieren.
 - `src/GameRecap.tsx` und `src/recap.ts` leiten den Partierückblick aus den bestätigten Runden ab. Die Live-Ansicht erhält keine Historie.
 - `src/Live.tsx` zeigt QR-Freigabe, Anfragen und Spielstand für `#live=`. `src/LivePlayer.tsx` enthält die persönliche Eingabe. `src/liveConnection.ts` verbindet bis zu acht Geräte per PeerJS und WebRTC. `src/liveScore.ts` begrenzt und prüft die Anzeigedaten.
 - `src/liveSeats.ts` prüft die vom Spielleiter erteilten Sitzrechte und Versionen, `src/liveEntry.ts` die eigenen Restpunkte und den Phasenstatus. Der Host ermittelt den Sitz aus der Verbindung. Nur der Spieltisch darf Runden abschließen.
