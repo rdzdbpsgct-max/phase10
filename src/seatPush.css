@@ -1,0 +1,44 @@
+.entry-with-phone {
+  min-width:0; display:flex; flex-direction:column; justify-content:space-between;
+  border:1px solid var(--border); border-radius:12px; background:var(--panel);
+}
+.entry-with-phone .entry-person { width:100%; flex:1; border-radius:11px 11px 0 0; border:0; }
+.seat-push, .push-state span, .test-push { display:flex; align-items:center; gap:5px; }
+.seat-push {
+  min-height:44px; justify-content:space-between; color:var(--muted);
+  font-size:14px; font-weight:550; overflow-wrap:anywhere;
+}
+.entry-with-phone .seat-push { padding-left:10px; font-size:13px; }
+.push-state svg { flex:none; }
+.push-state small { font-size:12px; margin-block:1px 3px; }
+.push-state .push-enabled { color:var(--good); }
+.push-state .push-failed { color:var(--bad); }
+.test-push {
+  min-height:44px; min-width:44px; flex:none; justify-content:center;
+  color:var(--blue); border-radius:10px; padding-inline:10px; font-weight:650;
+}
+.test-push:disabled { color:var(--muted); }
+.joined-list .seat-push { width:100%; font-size:15px; }
+.joined-list .test-push {
+  border:1px solid color-mix(in srgb,var(--blue) 40%,var(--line));
+  background:var(--panel); font-size:14px;
+}
+.joined-list .seat-decision { flex-direction:column; align-items:stretch; gap:4px; }
+.joined-list .seat-name { width:100%; }
+.joined-list .seat-name .text-btn { flex:none; margin-left:auto; color:var(--bad); font-size:14px; }
+.dialog-content .joined-list .seat-name button svg { width:16px; height:16px; }
+.joined-list .seat-name strong { min-width:0; }
+.joined-list > small { margin-top:6px; }
+@media(hover:hover) {
+  .entry-with-phone .entry-person:hover { box-shadow:inset 0 0 0 1px var(--status-color); }
+  .test-push:not(:disabled):hover { background:color-mix(in srgb,var(--blue) 12%,var(--panel)); }
+}
+@media(max-width:760px) {
+  .entry-with-phone .seat-push { padding-left:8px; gap:2px; font-size:12px; }
+  .entry-with-phone .test-push { padding-inline:8px; gap:4px; font-size:13px; }
+  .entry-with-phone .push-state span { gap:4px; }
+}
+@media(max-width:374px) {
+  .entry-with-phone .test-push > svg { display:none; }
+  .entry-with-phone .test-push { padding-inline:4px; }
+}

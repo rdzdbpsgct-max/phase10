@@ -5,7 +5,7 @@ import { clearNotice, forgetPush, pushSeat, type PushPass } from './pushPhone'
 import {
   LiveSeats,
   isPlayerAccess,
-  type Assignment,
+  type HostSeat,
   type PlayerAccess,
   type PlayerRequest,
   type ReminderStatus,
@@ -17,7 +17,7 @@ export type HostState = {
   status: 'connecting' | 'online' | 'interrupted' | 'failed'
   count: number
   link: string
-  seats: Assignment[]
+  seats: HostSeat[]
   reminders: ReminderStatus[]
 }
 export type WatchState =
@@ -89,6 +89,22 @@ function deviceId(host: string, hash: string) {
   return fresh
 }
 
+async function sendPush(action: 'remind' | 'test', ticket: string) {
+  try {
+    const response = await fetch('/api/push', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, ticket }),
+      signal: AbortSignal.timeout(14000),
+    })
+    if (!response.ok) return response.status
+    return (await response.json()).ok === true ? 200 : 0
+  } catch {
+    // Ein Ausfall des Push-Dienstes darf das Live-Spiel nicht unterbrechen.
+    return 0
+  }
+}
+
 export function startSharing(
   score: LiveScore,
   report: (state: HostState) => void,
@@ -106,16 +122,31 @@ export function startSharing(
   let attempts = 0
   let status: HostState['status'] = 'connecting'
   const guests = new Map<DataConnection, Guest>()
+  let pushRefresh: number | undefined
   const count = () => Array.from(guests.values()).filter((g) => g.state === 'ready').length
   function notify() {
-    if (!stopped)
-      report({
-        status,
-        count: count(),
-        link: status === 'online' ? link : '',
-        seats: seats.list(),
-        reminders: seats.reminderStatus(),
-      })
+    if (stopped) return
+    report({
+      status,
+      count: count(),
+      link: status === 'online' ? link : '',
+      seats: seats.hostSeats(),
+      reminders: seats.reminderStatus(),
+    })
+    clearTimeout(pushRefresh)
+    const changeAt = seats.nextPushChange()
+    if (Number.isFinite(changeAt)) {
+      pushRefresh = window.setTimeout(
+        () => {
+          const expired = seats.expiringDevices()
+          for (const [channel, guest] of guests) {
+            if (guest.device && expired.has(guest.device)) push(channel, guest)
+          }
+          notify()
+        },
+        Math.max(0, changeAt - Date.now()),
+      )
+    }
   }
 
   function push(c: DataConnection, guest: Guest) {
@@ -245,6 +276,7 @@ export function startSharing(
     clearTimeout(deadline)
     clearTimeout(retry)
     clearInterval(heartbeat)
+    clearTimeout(pushRefresh)
     for (const [c, guest] of guests) {
       if (guest.state === 'ready') send(c, 'ended')
     }
@@ -304,6 +336,16 @@ export function startSharing(
   }
   return {
     stop,
+    async testPush(assignmentId: number) {
+      if (stopped) return
+      const job = seats.startTest(assignmentId)
+      notify()
+      if (!job) return
+      const status = await sendPush('test', job.ticket)
+      if (stopped || !job.finish(status)) return
+      if (status === 410) broadcast()
+      notify()
+    },
     remind() {
       if (stopped) return
       seats.remind()
@@ -318,18 +360,7 @@ export function startSharing(
           const ticket = job.start()
           if (!ticket) return
           notify()
-          let result = 0
-          try {
-            const response = await fetch('/api/push', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'remind', ticket }),
-              signal: AbortSignal.timeout(14000),
-            })
-            result = response.ok ? ((await response.json()).ok === true ? 200 : 0) : response.status
-          } catch {
-            // Die Live-Erinnerung bleibt auch bei ausgefallenem Push-Dienst erhalten.
-          }
+          const result = await sendPush('remind', ticket)
           if (!stopped && job.finish(result)) {
             if (result === 410) broadcast()
             notify()

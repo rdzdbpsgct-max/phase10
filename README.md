@@ -46,6 +46,12 @@ Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Br
 
 Die Nachricht enthält weder Spielernamen noch Punkte. Erst nach dem Aktivieren übermittelt das Handy das Browser-Abo an die Vercel-Funktion. Sie erstellt eine verschlüsselte Versandberechtigung, die der Spieltisch nur im Arbeitsspeicher hält. Beim Versand übergibt die Funktion die Nachricht an den jeweiligen Browser-Push-Dienst. Die App führt dafür keine zentrale Datenbank. Das Handy merkt sich Einladung und Sitzkennung zum Wiederöffnen im lokalen Browserspeicher, getrennt vom Spielarchiv. Die App entfernt diese Daten bei Abmeldung oder erkanntem Sitzentzug und bereinigt abgelaufene Einträge beim nächsten Öffnen.
 
+### Push am Spieltisch prüfen
+
+Sobald ein Handy zum Mitspielen zugelassen ist, siehst du als Spielleiter den [Push-Status unter den Spielernamen](docs/push-status.png). **Am Tisch** bedeutet, dass für den Platz kein Handy freigegeben ist. **Push aus** zeigt einen freigegebenen Platz ohne gültiges Push-Abo. Bei **Push aktiv** kannst du mit **Test** eine einzelne Testnachricht senden. Die gleiche Funktion findest du unter **Live teilen → Eigene Eingabe erlaubt**.
+
+Der Test funktioniert auch bei eingetragenen Punkten und geschlossener App. Er ändert weder die Wertung noch offene Erinnerungen. **Test versendet** bestätigt die Annahme durch den Push-Dienst. Prüft den Empfang am Handy. Nach fünf Sekunden ist ein weiterer Test möglich. Ältere App-Versionen können ein Update benötigen. Bei **Neu aktivieren** muss der Spieler auf seinem Gerät erneut **Push aktivieren** wählen.
+
 ## Regeln und Wertung
 
 Die zehn Kombinationen und der Ablauf orientieren sich an der [klassischen Mattel-Anleitung GKD74](https://service.mattel.com/instruction_sheets/GKD74-Eng.pdf) und der [mehrsprachigen Anleitung FFY05](https://service.mattel.com/instruction-sheets/files/FFY05%20Phase%2010%20%5BEnglish_French_German_Italian_Dutch%5D%20%5B5LD%5D.PDF). Der Rechner zählt 5 Punkte für 1–9, 10 für 10–12, 15 für Aussetzen und 25 für einen Joker. Die beim [Brettspiele-Magazin](https://www.brettspiele-magazin.de/phase-10/) beschriebene Wertung mit 20 Punkten pro Joker ist als Option verfügbar.

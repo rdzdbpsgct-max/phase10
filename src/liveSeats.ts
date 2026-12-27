@@ -4,6 +4,13 @@ import { isPushPass, pushIdPattern, type PushPass } from './pushPhone'
 
 // Die Gerätekennung bleibt im Transport. Nur die Vergleichsnummer ist sichtbar.
 export type Assignment = { id: number; seat: number; code: string; approved: boolean }
+type TestResult = 'pending' | 'sent' | 'failed' | 'limited'
+// Diese Anzeige bleibt auf dem Gerät der Spielleitung. Ein abgelaufenes
+// Abo lässt sich hier von einem noch nie angemeldeten Platz unterscheiden.
+export type HostSeat = Assignment & {
+  push: 'active' | 'off' | 'expired' | 'legacy'
+  test?: TestResult
+}
 type Delivery = 'ready' | 'pending' | 'sent' | 'failed'
 export type ReminderStatus = { seat: number; id: number | null; received: boolean; push?: Delivery }
 export type PlayerAccess = {
@@ -67,7 +74,8 @@ export class LiveSeats {
   private assignments = new Map<string, Assignment>()
   private versions = new Map<number, number>()
   private reminders = new Map<string, { id: number; received: boolean; push?: Delivery }>()
-  private passes = new Map<string, PushPass>()
+  private passes = new Map<string, PushPass | null>()
+  private tests = new WeakMap<PushPass, { result: TestResult; until: number }>()
   private sequence = 0
 
   constructor(private score: LiveScore) {}
@@ -103,6 +111,57 @@ export class LiveSeats {
   list() {
     return [...this.assignments.values()]
   }
+  hostSeats(): HostSeat[] {
+    return Array.from(this.assignments, ([device, assignment]) => {
+      const pass = this.pass(device)
+      const test = pass && this.tests.get(pass)
+      if (pass && test && test.until <= Date.now()) this.tests.delete(pass)
+      return {
+        ...assignment,
+        push: pass ? (pass.canTest ? 'active' : 'legacy') : this.passes.has(device) ? 'expired' : 'off',
+        test: pass ? this.tests.get(pass)?.result : undefined,
+      }
+    })
+  }
+  // Auch ohne neue Eingabe soll sich die Anzeige nach Ablauf aktualisieren.
+  nextPushChange() {
+    let next = Infinity
+    for (const pass of this.passes.values()) {
+      if (!pass) continue
+      next = Math.min(next, pass.expires)
+      const test = this.tests.get(pass)
+      if (test) next = Math.min(next, test.until)
+    }
+    return next
+  }
+  expiringDevices() {
+    const now = Date.now()
+    return new Set(
+      [...this.passes].filter(([, pass]) => pass && pass.expires <= now).map(([device]) => device),
+    )
+  }
+  // An die konkrete Freigabe und das aktuelle Abo gebunden, unabhängig
+  // von Platzierung, Rundeneintrag und offenen Punkte-Erinnerungen.
+  startTest(id: number) {
+    for (const [device, seat] of this.assignments) {
+      if (seat.id !== id || !seat.approved) continue
+      const pass = this.pass(device)
+      if (!pass?.canTest || (this.tests.get(pass)?.until ?? 0) > Date.now()) return
+      const test = { result: 'pending' as TestResult, until: Infinity }
+      this.tests.set(pass, test)
+      return {
+        ticket: pass.ticket,
+        finish: (status: number) => {
+          if (this.pass(device) !== pass || this.tests.get(pass) !== test || test.result !== 'pending')
+            return false
+          if (status === 410) this.passes.set(device, null)
+          test.result = status === 200 ? 'sent' : status === 429 ? 'limited' : 'failed'
+          test.until = Date.now() + 5000
+          return true
+        },
+      }
+    }
+  }
   reminderStatus(): ReminderStatus[] {
     const pending: ReminderStatus[] = []
     for (const [device, { seat, approved }] of this.assignments) {
@@ -129,7 +188,7 @@ export class LiveSeats {
   }
   private pass(device: string) {
     const pass = this.passes.get(device)
-    if (pass && pass.expires <= Date.now()) this.passes.delete(device)
+    if (pass && pass.expires <= Date.now()) this.passes.set(device, null)
     return this.passes.get(device)
   }
   configurePush(device: string, value: unknown) {
@@ -158,7 +217,7 @@ export class LiveSeats {
           finish: (status: number) => {
             if (!current()) return false
             reminder.push = status === 200 ? 'sent' : 'failed'
-            if (status === 410) this.passes.delete(device)
+            if (status === 410) this.passes.set(device, null)
             return true
           },
         },

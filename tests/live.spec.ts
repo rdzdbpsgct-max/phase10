@@ -434,25 +434,18 @@ test('Ungültige Einladungen bleiben ohne Spielstand, die Freigabe endet erst be
   }
 })
 
-// Der Service Worker und die RTC-Verbindung laufen wie im Produktionsbuild.
-// Nur Browser-Push und die beiden HTTP-Aufrufe werden lokal ersetzt.
-async function preparePush(page: Page, guest: BrowserContext, ...others: BrowserContext[]) {
+// Jedes Handy bekommt ein eigenes Testabo und ein unabhängig erkennbares Ticket.
+async function mockPhonePush(guest: BrowserContext, publicKey: string) {
   const { createECDH, randomBytes } = await import('node:crypto')
-  const testPublicKey = () => createECDH('prime256v1').generateKeys().toString('base64url')
-  const publicKey = testPublicKey()
   const subscription = {
-    endpoint: 'https://fcm.googleapis.com/fcm/send/' + 'test'.repeat(32),
-    keys: { auth: randomBytes(16).toString('base64url'), p256dh: testPublicKey() },
+    endpoint: 'https://fcm.googleapis.com/fcm/send/' + randomBytes(96).toString('base64url'),
+    keys: {
+      auth: randomBytes(16).toString('base64url'),
+      p256dh: createECDH('prime256v1').generateKeys().toString('base64url'),
+    },
   }
-  const ticket = 'abc'.repeat(65)
+  const ticket = randomBytes(144).toString('base64url')
   const registered: { id: string }[] = []
-  const sent: unknown[] = []
-  await page.context().route('**/api/push', async (route) => {
-    const body = route.request().postDataJSON()
-    if (body.action !== 'remind') return route.fulfill({ status: 400, json: { ok: false } })
-    sent.push(body)
-    return route.fulfill({ json: { ok: true } })
-  })
   // WebKit reicht Anfragen aus dem zweiten, bereits vom Service Worker
   // kontrollierten Fenster nicht an Playwrights Netzwerk-Routen weiter.
   await guest.exposeFunction('registerTestPhone', (body: { id: string }) => {
@@ -514,11 +507,10 @@ async function preparePush(page: Page, guest: BrowserContext, ...others: Browser
     },
     { publicKey, subscription },
   )
+  return { ticket, subscription, registered }
+}
 
-  await page.clock.install()
-  const { button, url } = await openShare(page, guest, ...others)
-  const { phone } = await requestSeat(guest, url, 2)
-  await button('Spieler 2 zulassen').click()
+async function activatePush(phone: Page, device: Awaited<ReturnType<typeof mockPhonePush>>) {
   await phone.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -526,14 +518,126 @@ async function preparePush(page: Page, guest: BrowserContext, ...others: Browser
   const disable = phone.getByRole('button', { name: 'Push ausschalten', exact: true })
   await enable.click()
   await expect(disable).toBeVisible()
-  expect(registered).toEqual([
-    { action: 'register', subscription, id: expect.stringMatching(/^[a-f0-9]{32}$/) },
+  expect(device.registered).toEqual([
+    { action: 'register', subscription: device.subscription, id: expect.stringMatching(/^[a-f0-9]{32}$/) },
   ])
-  const resume = url.origin + '/#push=' + registered[0].id
-  return { button, url, phone, enable, disable, ticket, sent, resume }
+  return { enable, disable }
+}
+
+// Der Service Worker und die RTC-Verbindung laufen wie im Produktionsbuild.
+async function preparePush(page: Page, guest: BrowserContext, ...others: BrowserContext[]) {
+  const { createECDH } = await import('node:crypto')
+  const publicKey = createECDH('prime256v1').generateKeys().toString('base64url')
+  const [device, ...additional] = await Promise.all(
+    [guest, ...others].map((c) => mockPhonePush(c, publicKey)),
+  )
+  const sent: unknown[] = []
+  await page.context().route('**/api/push', async (route) => {
+    const body = route.request().postDataJSON()
+    if (!['remind', 'test'].includes(body.action)) return route.fulfill({ status: 400, json: { ok: false } })
+    sent.push(body)
+    return route.fulfill({ json: { ok: true } })
+  })
+
+  await page.clock.install()
+  const { button, url } = await openShare(page, guest, ...others)
+  const { phone } = await requestSeat(guest, url, 2)
+  await button('Spieler 2 zulassen').click()
+  const { enable, disable } = await activatePush(phone, device)
+  const resume = url.origin + '/#push=' + device.registered[0].id
+  return { button, url, phone, enable, disable, ticket: device.ticket, sent, resume, additional }
 }
 
 test.describe('Push-Erinnerungen', () => {
+  test('Nur der Spielleiter testet gezielt ein Abo, auch bei 0 Punkten und geschlossenem Handy', async ({
+    browser,
+    page,
+  }) => {
+    const guest = await browser.newContext()
+    const other = await browser.newContext()
+    try {
+      const { button, phone, url, ticket, additional, sent } = await preparePush(page, guest, other)
+      const overview = page.getByRole('group', { name: 'Punkteeingaben' })
+      const seats = page.getByRole('dialog').getByRole('region', { name: 'Freigegebene Spieler' })
+      const testOne = 'Testnachricht an Spieler 1 senden'
+      const testTwo = 'Testnachricht an Spieler 2 senden'
+      const one = await requestSeat(other, url, 1)
+      await button('Spieler 1 zulassen').click()
+      await expect(one.points).toBeEditable()
+      await expect(overview.getByText('Am Tisch', { exact: true })).toHaveCount(2)
+      await expect(overview.getByText('Push aus', { exact: true })).toBeVisible()
+      await expect(overview.getByText('Push aktiv', { exact: true })).toBeVisible()
+      await expect(overview.getByRole('button', { name: /^Testnachricht an / })).toHaveCount(1)
+      await expect(overview.getByRole('button', { name: testTwo })).toBeEnabled()
+      await expect(phone.getByRole('button', { name: /^Testnachricht an / })).toHaveCount(0)
+      await expect(phone.getByText(/^(Push aktiv|Push aus|Am Tisch)$/)).toHaveCount(0)
+      await button('Live teilen').click()
+      await expect(seats.getByText('Push aus', { exact: true })).toBeVisible()
+      await expect(seats.getByText('Push aktiv', { exact: true })).toBeVisible()
+      await expect(seats.getByRole('button', { name: testOne })).toHaveCount(0)
+      await expect(seats.getByRole('button', { name: testTwo })).toBeEnabled()
+      // Auf schmalen Displays dürfen die Aktionen den Namen nicht auf
+      // einzelne Buchstaben zusammendrücken.
+      const name = seats.getByText('Spieler 2', { exact: true })
+      expect(await name.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(42)
+      await button('Weiterspielen').click()
+
+      await activatePush(one.phone, additional[0])
+      await expect(overview.getByText('Push aktiv', { exact: true })).toHaveCount(2)
+      await score(phone, 2).fill('0')
+      await phone.getByRole('button', { name: 'Eintrag senden' }).click()
+      await expect(score(page, 2)).toHaveValue('0')
+      await phone.close()
+      const sendTest = overview.getByRole('button', { name: testTwo })
+      await sendTest.click()
+      await expect(overview.getByText('Test versendet')).toBeVisible()
+      await expect(sendTest).toBeDisabled()
+      await expect(score(page, 2)).toHaveValue('0')
+      await expect(button('Alle erinnern')).toBeEnabled()
+      expect(sent).toEqual([{ action: 'test', ticket }])
+      await page.clock.fastForward(5100)
+      await expect(sendTest).toBeEnabled()
+
+      await button('Live teilen').click()
+      await seats.getByRole('button', { name: testOne }).click()
+      await expect(seats.getByText('Test versendet', { exact: true })).toBeVisible()
+      await expect(one.phone.getByText('Bitte trage deine Punkte ein.')).toHaveCount(0)
+      await button('Weiterspielen').click()
+      await one.phone.close()
+      await button('Alle erinnern').click()
+      await expect(page.getByText('1 Push versendet')).toBeVisible({ timeout: 10_000 })
+      expect(sent).toEqual([
+        { action: 'test', ticket },
+        { action: 'test', ticket: additional[0].ticket },
+        { action: 'remind', ticket: additional[0].ticket },
+      ])
+    } finally {
+      await Promise.all([guest.close(), other.close()])
+    }
+  })
+
+  test('Bei HTTP 410 wechselt der Status auf Push aus und der Testbutton verschwindet', async ({
+    browser,
+    page,
+  }) => {
+    const guest = await browser.newContext()
+    try {
+      const { phone, ticket } = await preparePush(page, guest)
+      const overview = page.getByRole('group', { name: 'Punkteeingaben' })
+      const sendTest = overview.getByRole('button', { name: 'Testnachricht an Spieler 2 senden' })
+      await phone.close()
+      await page.route('**/api/push', (route) => route.fulfill({ status: 410, json: { ok: false } }))
+      const request = page.waitForRequest('**/api/push')
+      await sendTest.click()
+      expect((await request).postDataJSON()).toEqual({ action: 'test', ticket })
+      await expect(sendTest).toHaveCount(0)
+      await expect(overview.getByText('Push aus', { exact: true })).toBeVisible()
+      await expect(overview.getByText('Test versendet')).toHaveCount(0)
+    } finally {
+      await guest.close()
+    }
+  })
+
   test('Live-Empfang spart Push, ein geschlossenes Handy erhält genau einen Push und behält seinen Sitz', async ({
     browser,
     page,
@@ -603,8 +707,13 @@ test.describe('Push-Erinnerungen', () => {
     const guest = await browser.newContext()
     try {
       const { button, phone, sent, enable, disable } = await preparePush(page, guest)
+      const overview = page.getByRole('group', { name: 'Punkteeingaben' })
+      const sendTest = overview.getByRole('button', { name: 'Testnachricht an Spieler 2 senden' })
+      await expect(sendTest).toBeEnabled()
       await disable.click()
       await expect(enable).toBeVisible()
+      await expect(sendTest).toHaveCount(0)
+      await expect(overview.getByText('Push aus', { exact: true })).toBeVisible()
       await expect.poll(() => phone.evaluate(() => localStorage.getItem('test-push-active'))).toBeNull()
       await phone.close()
       await button('Alle erinnern').click()

@@ -37,6 +37,21 @@ export function PhonePush({ viewer, assignment, pushId }: Props) {
     window.isSecureContext && 'Notification' in window && 'PushManager' in window && !!navigator.serviceWorker
   const enabled = !!pushId
   useEffect(() => {
+    if (!pushId || !supported) return
+    // Nach einer Änderung in den Systemeinstellungen die Freigabe am
+    // Spieltisch aktualisieren, sobald das Handy in die App zurückkehrt.
+    const checkPermission = () => {
+      if (!document.hidden && Notification.permission !== 'granted') viewer.setPush(assignment, null)
+    }
+    checkPermission()
+    document.addEventListener('visibilitychange', checkPermission)
+    window.addEventListener('focus', checkPermission)
+    return () => {
+      document.removeEventListener('visibilitychange', checkPermission)
+      window.removeEventListener('focus', checkPermission)
+    }
+  }, [assignment, pushId, supported, viewer])
+  useEffect(() => {
     if (!pushId || !navigator.serviceWorker) return
     const respond = (event: MessageEvent) => {
       if (event.data?.type === 'phase10-seat') event.ports[0]?.postMessage(event.data.id === pushId)
@@ -118,10 +133,11 @@ export function PhonePush({ viewer, assignment, pushId }: Props) {
           Wie funktioniert Push? <ChevronDown size={16} aria-hidden="true" />
         </summary>
         <small>
-          Die Nachricht enthält keine Namen oder Punkte. Ein Tipp führt zu deinem Platz. Dafür speichert
-          dieses Gerät den Zugang bis zu 12 Stunden. Dein Browser meldet sich beim Push-Dienst an. Der
-          Spieltisch erhält über die App eine verschlüsselte Versandberechtigung für diese Zeit. Die Anzeige
-          auf dem Sperrbildschirm steuerst du in den Geräteeinstellungen.
+          Der Spielleiter kann dir Punkte-Erinnerungen und Testnachrichten schicken. Die Nachricht enthält
+          keine Namen oder Punkte. Ein Tipp führt zu deinem Platz. Dafür speichert dieses Gerät den Zugang bis
+          zu 12 Stunden. Dein Browser meldet sich beim Push-Dienst an. Der Spieltisch erhält über die App eine
+          verschlüsselte Versandberechtigung für diese Zeit. Die Anzeige auf dem Sperrbildschirm steuerst du
+          in den Geräteeinstellungen.
         </small>
       </details>
     </section>

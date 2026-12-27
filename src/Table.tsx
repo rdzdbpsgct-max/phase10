@@ -24,6 +24,7 @@ import { Avatar } from './art'
 import { Counter, Example, phases } from './Rules'
 import { Modal } from './ui'
 import { useSharing } from './Live'
+import { SeatPush, type HostPhones } from './SeatPush'
 
 type Actions = { game: Match; save: (match: Match) => void }
 type Progress = { unresolved: Set<number>; ready: boolean; showAction: () => void }
@@ -35,7 +36,7 @@ type Inputs = {
   progress?: Progress
   issues: RoundIssue[]
   inspect?: (index: number) => void
-  playing?: number[]
+  phones?: HostPhones
 }
 function asDraft(round: Round): Draft {
   return round.map(({ points, done }) => ({ score: String(points), done }))
@@ -75,11 +76,13 @@ function EntryOverview({
   game,
   rows,
   progress,
+  phones,
   focusPoints,
 }: {
   game: Match
   rows: Board['standings']
   progress: Progress
+  phones?: HostPhones
   focusPoints: (seat: number) => void
 }) {
   return (
@@ -94,7 +97,7 @@ function EntryOverview({
                 ? 'invalid'
                 : 'entered'
           const { icon: Icon, label, description } = pointStates[state]
-          return (
+          const entry = (
             <button
               key={index}
               className={'entry-person ' + state}
@@ -108,6 +111,14 @@ function EntryOverview({
                 {label}
               </span>
             </button>
+          )
+          return phones ? (
+            <div className="entry-with-phone" key={index}>
+              {entry}
+              <SeatPush compact phones={phones} name={name} seat={index} />
+            </div>
+          ) : (
+            entry
           )
         })}
       </div>
@@ -133,7 +144,7 @@ function EntryOverview({
   )
 }
 
-function Fields({ game, board, draft, change, issues, inspect, playing, progress }: Inputs) {
+function Fields({ game, board, draft, change, issues, inspect, phones, progress }: Inputs) {
   const detailed = !!progress
   const [counter, setCounter] = useState<number | null>(null)
   const [example, setExample] = useState<number | null>(null)
@@ -163,7 +174,15 @@ function Fields({ game, board, draft, change, issues, inspect, playing, progress
   }
   return (
     <div ref={container} className={detailed ? 'results' : 'compact-fields'}>
-      {progress && <EntryOverview game={game} rows={rows} progress={progress} focusPoints={focusPoints} />}
+      {progress && (
+        <EntryOverview
+          game={game}
+          rows={rows}
+          progress={progress}
+          phones={phones}
+          focusPoints={focusPoints}
+        />
+      )}
       {detailed && (
         <div className="score-row row-title">
           <span>Spieler</span>
@@ -187,7 +206,7 @@ function Fields({ game, board, draft, change, issues, inspect, playing, progress
                 </span>
                 <div>
                   <strong>{name}</strong>
-                  {playing?.includes(i) && (
+                  {phones?.bySeat.has(i) && (
                     <Smartphone className="seat-phone" size={15} aria-label="Eigene Eingabe freigegeben" />
                   )}
                   <small>
@@ -498,7 +517,7 @@ export default function Table({
               game={game}
               board={board}
               progress={{ unresolved: entry.unresolved, ready: entry.ready, showAction }}
-              playing={share.playing}
+              phones={share.phones}
               issues={entry.issues}
               inspect={setDetail}
               draft={game.draft}

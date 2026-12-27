@@ -27,6 +27,7 @@ import { Example, phases } from './Rules'
 import { Modal } from './ui'
 import { PlayerPanel } from './LivePlayer'
 import { PhonePush } from './PhonePush'
+import { SeatPush, type HostPhones } from './SeatPush'
 import type { PlayerRequest, PlayerAccess, Assignment } from './liveSeats'
 import { modeOf, type Match } from './store'
 import { liveScore, type LiveScore } from './liveScore'
@@ -210,7 +211,17 @@ function useScreenAwake(enabled: boolean, setMode: (value: ScreenMode) => void) 
 }
 
 type Decide = (id: number, allow: boolean) => void
-function Assignments({ items, game, decide }: { items: Assignment[]; game: Match; decide: Decide }) {
+function Assignments({
+  items,
+  game,
+  decide,
+  phones,
+}: {
+  items: Assignment[]
+  game: Match
+  decide: Decide
+  phones?: HostPhones
+}) {
   if (!items.length) return null
   const pending = !items[0].approved
   return (
@@ -219,7 +230,11 @@ function Assignments({ items, game, decide }: { items: Assignment[]; game: Match
       aria-label={pending ? 'Anfragen zum Mitspielen' : 'Freigegebene Spieler'}
     >
       <h3>{pending ? 'Anfrage zum Mitspielen' : 'Eigene Eingabe erlaubt'}</h3>
-      {pending && <small>Vergleiche die Nummer mit dem Handy des Spielers.</small>}
+      <small>
+        {pending
+          ? 'Vergleiche die Nummer mit dem Handy des Spielers.'
+          : '„Test versendet“ bestätigt die Annahme durch den Push-Dienst. Prüft den Empfang auf dem Handy.'}
+      </small>
       {items.map(({ id, seat, code }) => {
         const name = game.players[seat]
         return (
@@ -228,23 +243,33 @@ function Assignments({ items, game, decide }: { items: Assignment[]; game: Match
               <Avatar face={game.faces[seat]} />
               <strong>{name}</strong>
               {pending && <b className="pair-code">{code}</b>}
+              {!pending && (
+                <button
+                  className="text-btn"
+                  aria-label={'Zugriff für ' + name + ' entziehen'}
+                  onClick={() => decide(id, false)}
+                >
+                  <X size={16} /> Entziehen
+                </button>
+              )}
             </div>
-            <div className="seat-actions">
-              <button
-                className="text-btn"
-                aria-label={pending ? name + ' ablehnen' : 'Zugriff für ' + name + ' entziehen'}
-                onClick={() => decide(id, false)}
-              >
-                <X size={16} />
-                {pending ? 'Ablehnen' : 'Entziehen'}
-              </button>
-              {pending && (
+            {pending ? (
+              <div className="seat-actions">
+                <button
+                  className="text-btn"
+                  aria-label={name + ' ablehnen'}
+                  onClick={() => decide(id, false)}
+                >
+                  <X size={16} /> Ablehnen
+                </button>
                 <button className="primary" aria-label={name + ' zulassen'} onClick={() => decide(id, true)}>
                   <Check size={18} />
                   Zulassen
                 </button>
-              )}
-            </div>
+              </div>
+            ) : (
+              phones && <SeatPush phones={phones} name={name} seat={seat} />
+            )}
           </div>
         )
       })}
@@ -297,6 +322,12 @@ export function useSharing(game: Match, save: (game: Match) => void) {
   const decide: Decide = (id, allow) => session.current?.decide(id, allow)
   const pending = state?.seats.filter((a) => !a.approved) ?? []
   const approved = state?.seats.filter((a) => a.approved) ?? []
+  const phones: HostPhones | undefined = approved.length
+    ? {
+        bySeat: new Map(approved.map((a) => [a.seat, a])),
+        test: (id) => void session.current?.testPush(id),
+      }
+    : undefined
   const requests = pending.length ? <Assignments game={game} items={pending} decide={decide} /> : null
   const controls = (
     <>
@@ -350,7 +381,7 @@ export function useSharing(game: Match, save: (game: Match) => void) {
                 : 'QR-Code wird vorbereitet …'}
             </div>
           )}
-          <Assignments items={approved} game={game} decide={decide} />
+          <Assignments items={approved} game={game} decide={decide} phones={phones} />
           {online && (
             <>
               <p className="muted share-note">
@@ -397,7 +428,7 @@ export function useSharing(game: Match, save: (game: Match) => void) {
       send={() => session.current?.remind()}
     />
   ) : null
-  return { controls, requests: open ? null : requests, playing: approved.map((a) => a.seat), reminders }
+  return { controls, requests: open ? null : requests, phones, reminders }
 }
 
 const messages: Record<Exclude<WatchState, 'live'>, [string, string]> = {

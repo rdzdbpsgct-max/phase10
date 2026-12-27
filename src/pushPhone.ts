@@ -1,10 +1,11 @@
-export type PushPass = { id: string; ticket: string; expires: number }
+export type PushPass = { id: string; ticket: string; expires: number; canTest?: true }
 export const pushIdPattern = /^[a-f0-9]{32}$/
 export const lifetime = 12 * 60 * 60 * 1000
 export function isPushPass(value: unknown): value is PushPass {
   if (!value || typeof value !== 'object') return false
-  const { id, ticket, expires } = value as PushPass
+  const { id, ticket, expires, canTest } = value as PushPass
   return (
+    (canTest === undefined || canTest === true) &&
     typeof id === 'string' &&
     pushIdPattern.test(id) &&
     typeof ticket === 'string' &&
@@ -90,7 +91,7 @@ async function currentWorker() {
       resolve(ok)
     }
     const timer = window.setTimeout(() => stop(false), 2000)
-    channel.port1.onmessage = (reply) => stop(reply.data === 'ready')
+    channel.port1.onmessage = (reply) => stop(reply.data === 'ready-test')
     reg.active?.postMessage('phase10-push-ready', [channel.port2])
   })
   if (!ready) throw new Error('update')
@@ -130,7 +131,7 @@ export async function registerPhone(hash: string, device: string) {
   }
   if (!result.ok) throw new Error('service')
   const { ticket, expires } = await result.json()
-  const pass = { id, ticket, expires }
+  const pass: PushPass = { id, ticket, expires, canTest: true }
   if (!isPushPass(pass)) throw new Error('service')
   try {
     saveSeats([...loadSeats().filter((seat) => seat.hash !== hash), { id, hash, device, expires }])

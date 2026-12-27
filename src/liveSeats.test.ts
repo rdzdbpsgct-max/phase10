@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Round } from './game'
 import type { PlayerEntry } from './liveEntry'
 import { liveScore } from './liveScore'
@@ -47,6 +47,83 @@ function input(seats: LiveSeats, device: string, entry: PlayerEntry = points) {
 
 describe('Push für einen freigegebenen Platz', () => {
   const pass = () => ({ id: 'a'.repeat(32), ticket: 'x'.repeat(180), expires: Date.now() + 60000 })
+  const testPass = () => ({ ...pass(), canTest: true })
+
+  it('zeigt dem Spieltisch testbare Plätze ohne Versanddaten und lässt nur ihn Tests starten', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    const id = request(seats, 'A', 1)
+    expect(seats.startTest(id)).toBeUndefined()
+    seats.decide(id, true)
+    expect(seats.hostSeats()[0].push).toBe('off')
+    seats.configurePush('A', pass())
+    expect(seats.hostSeats()[0].push).toBe('legacy')
+    expect(seats.startTest(id)).toBeUndefined()
+    const value = testPass()
+    seats.configurePush('A', value)
+    seats.remind()
+    const before = seats.access('A')
+    const reminder = seats.reminderStatus()
+    for (const device of ['A', 'Zuschauer'])
+      expect(seats.receive(device, { action: 'test', id }).kind).toBe('error')
+    const test = seats.startTest(id)
+    expect(test?.ticket).toBe(value.ticket)
+    expect(seats.hostSeats()[0]).toMatchObject({ push: 'active', test: 'pending' })
+    expect(JSON.stringify(seats.hostSeats())).not.toContain(value.ticket)
+    expect(JSON.stringify(seats.hostSeats())).not.toContain(value.id)
+    expect(seats.startTest(id)).toBeUndefined()
+    expect(test?.finish(200)).toBe(true)
+    expect(seats.hostSeats()[0].test).toBe('sent')
+    expect(seats.access('A')).toEqual(before)
+    expect(seats.reminderStatus()).toEqual(reminder)
+    expect(seats.pushJobs()[0].start()).toBe(value.ticket)
+  })
+
+  it('verwirft verspätete Ergebnisse bei Platzwechsel und erneuter Aktivierung', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    const old = approve(seats, 'A', 1)
+    seats.configurePush('A', testPass())
+    const job = seats.startTest(old)
+    seats.configurePush('A', null)
+    seats.configurePush('A', testPass())
+    expect(job?.finish(410)).toBe(false)
+    expect(seats.hostSeats()[0].push).toBe('active')
+    const again = seats.startTest(old)
+    seats.decide(old, false)
+    const replacement = approve(seats, 'B', 1)
+    seats.configurePush('B', testPass())
+    expect(again?.finish(200)).toBe(false)
+    expect(seats.startTest(old)).toBeUndefined()
+    expect(seats.hostSeats()[0].test).toBeUndefined()
+    expect(seats.startTest(replacement)).toBeDefined()
+  })
+
+  it('aktualisiert Fehler, Sendesperre und Ablaufzeit automatisch und nur für das betroffene Handy', () => {
+    vi.useFakeTimers()
+    try {
+      const start = Date.now()
+      const seats = new LiveSeats(liveScore(match()))
+      const a = approve(seats, 'A', 1)
+      const b = approve(seats, 'B', 2)
+      seats.configurePush('A', testPass())
+      seats.configurePush('B', testPass())
+      expect(seats.nextPushChange()).toBe(start + 60000)
+      seats.startTest(a)?.finish(429)
+      seats.startTest(b)?.finish(502)
+      expect(seats.hostSeats().map((seat) => seat.test)).toEqual(['limited', 'failed'])
+      expect(seats.nextPushChange()).toBe(start + 5000)
+      expect(seats.startTest(a)).toBeUndefined()
+      vi.advanceTimersByTime(5000)
+      expect(seats.startTest(a)?.finish(410)).toBe(true)
+      expect(seats.hostSeats().map((seat) => seat.push)).toEqual(['expired', 'active'])
+      expect(seats.nextPushChange()).toBe(start + 60000)
+      vi.advanceTimersByTime(55000)
+      expect(seats.startTest(b)).toBeUndefined()
+      expect(seats.hostSeats()[1].push).toBe('expired')
+      expect(seats.nextPushChange()).toBe(Infinity)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
   it('übergibt nur dem berechtigten Gerät die eigene Kennung und gibt nie das Ticket weiter', () => {
     const seats = new LiveSeats(liveScore(match()))
     const value = pass()

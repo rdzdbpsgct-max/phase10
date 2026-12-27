@@ -170,19 +170,24 @@ export default {
         return reply(503)
       }
     }
-    if (body.action !== 'remind' || Object.keys(body).length !== 2 || typeof body.ticket !== 'string')
+    const type = body.action
+    if (
+      (type !== 'remind' && type !== 'test') ||
+      Object.keys(body).length !== 2 ||
+      typeof body.ticket !== 'string'
+    )
       return reply(400)
     if (body.ticket.length > maxTicket) return reply(413)
     const data = await openTicket(body.ticket, ticketKey)
     if (!data) return reply(410)
-    if (!allowed('push:' + data.subData.endpoint, 1, 5000)) return reply(429)
+    if (!allowed(type + ':' + data.subData.endpoint, 1, 5000)) return reply(429)
     try {
       // web-push verwendet https.request ohne automatische Weiterleitungen.
-      await sendNotification(data.subData, JSON.stringify({ type: 'remind', id: data.id }), {
+      await sendNotification(data.subData, JSON.stringify({ type, id: data.id }), {
         vapidDetails: { subject: production + '/', publicKey, privateKey },
         TTL: 90,
         urgency: 'high',
-        topic: 'phase10-remind',
+        topic: 'phase10-' + type,
         timeout: 8000,
       })
       return reply(200, { ok: true })

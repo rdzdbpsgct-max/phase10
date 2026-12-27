@@ -3,7 +3,7 @@
 const validPushId = (id) => typeof id === 'string' && /^[a-f0-9]{32}$/.test(id)
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'phase10-push-ready') event.ports[0]?.postMessage('ready')
+  if (event.data === 'phase10-push-ready') event.ports[0]?.postMessage('ready-test')
 })
 
 self.addEventListener('push', (event) => {
@@ -13,13 +13,16 @@ self.addEventListener('push', (event) => {
   } catch {
     return
   }
-  if (payload?.type !== 'remind' || !validPushId(payload.id)) return
+  const test = payload?.type === 'test'
+  if ((!test && payload?.type !== 'remind') || !validPushId(payload.id)) return
   event.waitUntil(
-    self.registration.showNotification('Phase 10', {
-      body: 'Bitte trage deine Punkte ein. Tippe hier, um zum Spieltisch zurückzukehren.',
+    self.registration.showNotification(test ? 'Phase 10 · Testnachricht' : 'Phase 10', {
+      body: test
+        ? 'Push funktioniert auf diesem Gerät. Du musst keine Punkte eintragen.'
+        : 'Bitte trage deine Punkte ein. Tippe hier, um zum Spieltisch zurückzukehren.',
       icon: '/icon-192.png',
       lang: 'de',
-      tag: 'phase10-' + payload.id,
+      tag: (test ? 'phase10-test-' : 'phase10-') + payload.id,
       data: { id: payload.id },
     }),
   )

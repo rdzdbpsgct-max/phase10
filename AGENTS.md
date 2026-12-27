@@ -13,7 +13,8 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 - `src/Rules.tsx` enthält Phasenbeispiele und Rechner. `src/art.tsx` enthält die eigenen SVG-Illustrationen.
 - `vite.config.ts` enthält die PWA-Konfiguration. Die lokale Vorschau nutzt die Header aus `vercel.json`.
 - `src/JoinLink.tsx` ermöglicht den Beitritt in der installierten App. `src/PhonePush.tsx` und `src/pushPhone.ts` verwalten die Zustimmung. Workbox lädt `public/push-worker.js` für Push und Rückkehr zum eigenen Platz.
-- `api/push.ts` verschlüsselt Browser-Abos für bis zu 12 Stunden und versendet ausschließlich die feste Erinnerung. `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`, `PUSH_TICKET_KEY` nur auf dem Server konfigurieren. Keine Tickets, Schlüssel oder Push-Endpunkte protokollieren.
+- `api/push.ts` verschlüsselt Browser-Abos für bis zu 12 Stunden und versendet die festen Nachrichtentypen `remind` und `test`. `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`, `PUSH_TICKET_KEY` nur auf dem Server konfigurieren. Keine Tickets, Schlüssel oder Push-Endpunkte protokollieren.
+- Nur der Spieltisch nutzt `LiveSeats.hostSeats()` und `SeatPush`. Testversand über die konkrete Freigabe-ID, unabhängig von offenen Punkten. Tests und Erinnerungen haben getrennte Tags, Topics und Sendesperren. Ältere Abos ohne `canTest` erhalten weiter Erinnerungen.
 
 ## Befehle
 

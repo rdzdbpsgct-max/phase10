@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { sendNotification } from 'web-push'
 import api from '../api/push'
@@ -170,6 +172,44 @@ describe('Push-API', () => {
     expect((await remind(b.ticket)).status).toBe(200)
   })
 
+  it('versendet Tests und Erinnerungen getrennt mit jeweils fünf Sekunden Pause pro Abo', async () => {
+    const url = endpoint + '-test'
+    const { ticket } = await register(url)
+    const second = await register(url)
+    const response = await post({ action: 'test', ticket })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ ok: true })
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      { ...subscription, endpoint: url },
+      JSON.stringify({ type: 'test', id }),
+      {
+        vapidDetails: { subject: origin + '/', publicKey, privateKey: process.env.PUSH_PRIVATE_KEY },
+        TTL: 90,
+        urgency: 'high',
+        topic: 'phase10-test',
+        timeout: 8000,
+      },
+    )
+    expect((await post({ action: 'test', ticket: second.ticket })).status).toBe(429)
+    expect((await remind(ticket)).status).toBe(200)
+    expect((await remind(second.ticket)).status).toBe(429)
+    expect(send).toHaveBeenCalledTimes(2)
+    vi.setSystemTime(Date.now() + 5000)
+    expect((await remind(ticket)).status).toBe(200)
+    expect((await post({ action: 'test', ticket })).status).toBe(200)
+  })
+
+  it('verlangt auch für Tests ein gültiges Ticket ohne Freitext oder weitere Felder', async () => {
+    const { ticket, expires } = await register()
+    expect((await post({ action: 'test', ticket }, {})).status).toBe(403)
+    expect((await post({ action: 'test', ticket, message: 'frei' })).status).toBe(400)
+    expect((await post({ action: 'test', ticket, id })).status).toBe(400)
+    expect((await post({ action: 'test', ticket: 'ungültig' })).status).toBe(410)
+    vi.setSystemTime(expires)
+    expect((await post({ action: 'test', ticket })).status).toBe(410)
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('drosselt eine einzelne IP für höchstens eine Minute', async () => {
     const get = (ip: string) =>
       api.fetch(new Request(origin + '/api/push', { headers: { 'x-vercel-forwarded-for': ip } }))
@@ -209,5 +249,68 @@ describe('Push-API', () => {
     expect((await post({ ...registration, name: 'Spieler' })).status).toBe(400)
     expect((await post({ action: 'remind', ticket: 'xyz', message: 'frei' })).status).toBe(400)
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('Push-Worker', () => {
+  function worker() {
+    const events: Record<string, (event: object) => void> = {}
+    const showNotification = vi.fn().mockResolvedValue(undefined)
+    const openWindow = vi.fn().mockResolvedValue(undefined)
+    const self = {
+      addEventListener(name: string, handler: (event: object) => void) {
+        events[name] = handler
+      },
+      registration: { showNotification },
+      clients: { matchAll: async () => [], openWindow },
+    }
+    const source = readFileSync(new URL('../public/push-worker.js', import.meta.url), 'utf8')
+    runInNewContext(source, { self })
+    return { events, showNotification, openWindow }
+  }
+
+  it('meldet die Testfunktion und zeigt beide Benachrichtigungen getrennt an', async () => {
+    const { events, showNotification, openWindow } = worker()
+    const postMessage = vi.fn()
+    events.message({ data: 'phase10-push-ready', ports: [{ postMessage }] })
+    expect(postMessage).toHaveBeenCalledWith('ready-test')
+    const waitUntil = vi.fn()
+    for (const type of ['remind', 'test']) {
+      events.push({ data: { json: () => ({ type, id }) }, waitUntil })
+    }
+    expect(showNotification).toHaveBeenNthCalledWith(
+      1,
+      'Phase 10',
+      expect.objectContaining({
+        body: 'Bitte trage deine Punkte ein. Tippe hier, um zum Spieltisch zurückzukehren.',
+        tag: 'phase10-' + id,
+        data: { id },
+      }),
+    )
+    expect(showNotification).toHaveBeenNthCalledWith(
+      2,
+      'Phase 10 · Testnachricht',
+      expect.objectContaining({
+        body: 'Push funktioniert auf diesem Gerät. Du musst keine Punkte eintragen.',
+        tag: 'phase10-test-' + id,
+        data: { id },
+      }),
+    )
+    const close = vi.fn()
+    events.notificationclick({
+      notification: { data: showNotification.mock.calls[1][1].data, close },
+      waitUntil,
+    })
+    await waitUntil.mock.lastCall?.[0]
+    expect(close).toHaveBeenCalledOnce()
+    expect(openWindow).toHaveBeenCalledExactlyOnceWith('/#push=' + id)
+  })
+
+  it('ignoriert ungültige Kennungen und unbekannte Nachrichtentypen', () => {
+    const { events, showNotification } = worker()
+    for (const payload of [{ type: 'test', id: 'ungültig' }, { type: 'fremd', id }, null]) {
+      events.push({ data: { json: () => payload }, waitUntil: vi.fn() })
+    }
+    expect(showNotification).not.toHaveBeenCalled()
   })
 })
