@@ -1,7 +1,7 @@
 import { Calculator, Check, CirclePlay, GalleryVerticalEnd, Layers, ListOrdered, Trophy } from 'lucide-react'
 import { liveScore } from './liveScore'
-import { roundAnnouncement } from './roundAnnouncement'
-import type { AnnouncementContent } from './speechSettings'
+import { announcementPlan } from './roundAnnouncement'
+import type { AnnouncementContent, AnnouncementKey, SpeechSettings } from './speechSettings'
 import { emptyDraft } from './store'
 
 // Die Vorschau verwendet auch vor Spielbeginn eine vollständig gewertete Beispielrunde.
@@ -24,16 +24,25 @@ const example = liveScore({
   ],
 })
 
-export function sampleAnnouncement(content: AnnouncementContent) {
-  return roundAnnouncement(example, players[2], content)
+export function sampleAnnouncement(settings: SpeechSettings) {
+  return announcementPlan(example, players[2], settings)
+}
+
+export const sectionNames: Record<AnnouncementKey, string> = {
+  winner: 'Rundensieger',
+  standings: 'Platzierungen',
+  points: 'Punkte',
+  phases: 'Phasen',
+  dealer: 'Wer gibt',
+  first: 'Wer anfängt',
 }
 
 const choices = [
-  ['winner', 'Rundensieger', Trophy],
-  ['points', 'Punkte', Calculator],
-  ['phases', 'Phasen', Layers],
-  ['dealer', 'Wer gibt', GalleryVerticalEnd],
-  ['first', 'Wer anfängt', CirclePlay],
+  ['winner', Trophy],
+  ['points', Calculator],
+  ['phases', Layers],
+  ['dealer', GalleryVerticalEnd],
+  ['first', CirclePlay],
 ] as const
 
 const ranks = [
@@ -53,7 +62,7 @@ export function SpeechContents({ content, change, sample }: Props) {
     <div className="speech-contents">
       <fieldset>
         <legend>
-          <ListOrdered size={20} /> Platzierungen
+          <ListOrdered size={20} /> {sectionNames.standings}
         </legend>
         <div className="segmented">
           {ranks.map(([id, name]) => (
@@ -68,15 +77,15 @@ export function SpeechContents({ content, change, sample }: Props) {
           ))}
         </div>
       </fieldset>
-      {choices.map(([id, name, Icon]) => (
+      {choices.map(([id, Icon]) => (
         <label key={id} className="speech-choice">
           <Icon size={19} />
-          {name}
+          {sectionNames[id]}
           {id === 'points' && <small>Summe je Spieler</small>}
           {id === 'phases' && <small>Aktueller Stand</small>}
           <input
             type="checkbox"
-            aria-label={name}
+            aria-label={sectionNames[id]}
             checked={content[id]}
             onChange={(event) => change({ ...content, [id]: event.target.checked })}
           />

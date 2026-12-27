@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Round, Rules } from './game'
 import { liveScore } from './liveScore'
-import { roundAnnouncement } from './roundAnnouncement'
-import type { AnnouncementContent } from './speechSettings'
+import { announcementPlan, roundAnnouncement } from './roundAnnouncement'
+import { defaults, type AnnouncementContent } from './speechSettings'
 import { emptyDraft } from './store'
 
 const out = { done: true, points: 0 }
@@ -195,5 +195,143 @@ describe('Auswahl der Ansageinhalte', () => {
     expect(roundAnnouncement(draft, undefined, statistics)).toBe(
       roundAnnouncement(current, undefined, statistics),
     )
+  })
+})
+
+describe('Reihenfolge und Pausen der Rundenansage', () => {
+  const current = score([[missed, laid, out]])
+  const all: AnnouncementContent = { ...defaults.content, standings: 'all', points: true, phases: true }
+  const turns: AnnouncementContent = { ...defaults.content, winner: false, standings: 'off' }
+
+  it('behält ohne Pausen die bisherige zusammenhängende Ansage bei', () => {
+    for (const content of [defaults.content, all]) {
+      expect(announcementPlan(current, 'Gelb', { ...defaults, content })).toEqual([
+        { text: roundAnnouncement(current, 'Gelb', content), pause: 0 },
+      ])
+    }
+  })
+
+  it('trennt alle sechs Inhalte mit genau fünf Pausen', () => {
+    const plan = announcementPlan(current, 'Gelb', { ...defaults, content: all, pause: 1 })
+    expect(plan.map((part) => part.pause)).toEqual([1, 1, 1, 1, 1, 0])
+    expect(plan.map((part) => part.text)).toEqual([
+      expect.stringContaining('Gelb gewinnt Runde 1'),
+      expect.stringMatching(/Platz 1.*Platz 2.*Platz 3/s),
+      expect.stringMatching(/0 Punkte.*10 Punkte.*5 Punkte/s),
+      expect.stringMatching(/Phase 2.*Phase 2.*Phase 1/s),
+      expect.stringMatching(/Runde 2.*Blau gibt/s),
+      expect.stringContaining('Gelb beginnt'),
+    ])
+    expect(
+      plan
+        .map((part) => part.text)
+        .join(' ')
+        .match(/Runde \d+/g),
+    ).toEqual(['Runde 1', 'Runde 2'])
+  })
+
+  it('ordnet auch die Wertungen um und behält die Pause beim zugehörigen Inhalt', () => {
+    const plan = announcementPlan(current, 'Gelb', {
+      ...defaults,
+      content: all,
+      order: ['phases', 'first', 'points', 'winner', 'standings', 'dealer'],
+      pause: 1,
+      pauses: { first: 2, winner: 0.5, dealer: 2 },
+    })
+    expect(plan.map((part) => part.pause)).toEqual([1, 2, 1, 0.5, 1, 0])
+    expect(plan.map((part) => part.text)).toEqual([
+      expect.stringContaining('Phase 2'),
+      expect.stringMatching(/Runde 2.*Gelb beginnt/s),
+      expect.stringContaining('10 Punkte'),
+      expect.stringContaining('Gelb gewinnt Runde 1'),
+      expect.stringContaining('Platz 1'),
+      expect.stringContaining('Blau gibt'),
+    ])
+    expect(
+      plan
+        .map((part) => part.text)
+        .join(' ')
+        .match(/Runde 2/g),
+    ).toHaveLength(1)
+  })
+
+  it('setzt auch ohne Grundpause eine einzelne Pause nur nach einem bekannten Rundensieg', () => {
+    const settings = { ...defaults, pauses: { winner: 0.5 } }
+    const plan = announcementPlan(current, 'Gelb', settings)
+    expect(plan[0]).toEqual({ text: 'Gelb gewinnt Runde 1.', pause: 0.5 })
+    expect(
+      plan
+        .slice(1)
+        .map((part) => part.text)
+        .join(' '),
+    ).toContain('Gelb liegt in Führung')
+
+    const live = announcementPlan(current, undefined, settings)
+    expect(live[0].text).toContain('Gelb liegt in Führung')
+    expect(live.every((part) => part.pause === 0)).toBe(true)
+  })
+
+  it('überspringt abgewählte Inhalte und respektiert eine ausdrückliche Pause von null Sekunden', () => {
+    const plan = announcementPlan(current, 'Gelb', {
+      ...defaults,
+      content: { ...turns, points: true },
+      pause: 1,
+      pauses: { winner: 2, standings: 2, phases: 2, dealer: 0, first: 2 },
+    })
+    expect(plan[0].text).toContain('10 Punkte')
+    expect(plan[0].pause).toBe(1)
+    expect(plan.slice(1).every((part) => part.pause === 0)).toBe(true)
+    const text = plan.map((part) => part.text).join(' ')
+    expect(text).toMatch(/Runde 2.*Blau gibt.*Gelb beginnt/s)
+    expect(text).not.toMatch(/gewinnt|Platz|Führung|Phase/)
+  })
+
+  it('wartet in Runde eins nicht auf ein Ergebnis und bleibt ohne passenden Inhalt still', () => {
+    const start = score([])
+    const settings = { ...defaults, content: all, pause: 1 }
+    expect(announcementPlan(start, undefined, settings)).toEqual([
+      { text: expect.stringMatching(/Runde 1.*Rot gibt/s), pause: 1 },
+      { text: expect.stringContaining('Blau beginnt'), pause: 0 },
+    ])
+    const results = { ...all, dealer: false, first: false }
+    expect(announcementPlan(start, undefined, { ...settings, content: results })).toEqual([])
+  })
+
+  it('endet nach dem Gesamtsieg ohne nächste Runde oder abschließende Pause', () => {
+    const final = score(
+      [
+        [out, missed, missed],
+        [laid, missed, out],
+      ],
+      { target: 2 },
+    )
+    const settings = { ...defaults, pause: 1, pauses: { winner: 0.5, standings: 2 } }
+    expect(announcementPlan(final, 'Gelb', settings)).toEqual([
+      { text: 'Gelb gewinnt Runde 2.', pause: 0.5 },
+      { text: 'Rot gewinnt die Partie.', pause: 0 },
+    ])
+    expect(announcementPlan(final, 'Gelb', { ...settings, content: turns })).toEqual([])
+  })
+
+  it('kündigt das Stechen nur beim ersten aktiven Zughinweis an', () => {
+    const tied = score(
+      [
+        [missed, out, laid],
+        [missed, laid, out],
+      ],
+      { target: 2 },
+    )
+    const plan = announcementPlan(tied, 'Gelb', {
+      ...defaults,
+      content: turns,
+      order: ['first', 'dealer', 'winner', 'standings', 'points', 'phases'],
+      pause: 1,
+    })
+    expect(plan).toEqual([
+      { text: expect.stringMatching(/Runde 3.*Stechen.*Blau beginnt/s), pause: 1 },
+      { text: expect.stringContaining('Gelb gibt'), pause: 0 },
+    ])
+    expect(plan[1].text).not.toMatch(/Runde|Stechen/)
+    expect(plan.map((part) => part.text).join(' ')).not.toContain('Rot')
   })
 })

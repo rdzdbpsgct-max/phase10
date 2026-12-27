@@ -183,7 +183,10 @@
   min-height:44px;
 }
 .speech-form .segmented button[aria-pressed=true] { color:var(--blue); }
-.speech-tabs { grid-template-columns:1.2fr 1fr; margin-bottom:18px; }
+.speech-tabs { grid-template-columns:1fr 1fr 1.3fr; margin-bottom:18px; }
+@media (max-width:430px) {
+  .speech-tabs svg { display:none; }
+}
 .speech-contents .segmented { grid-template-columns:.65fr 1.2fr 1.1fr; margin:9px 0 7px; }
 .speech-contents legend,
 .speech-form .speech-choice {
@@ -234,6 +237,75 @@
 }
 .speech-example strong { display:block; margin-bottom:5px; color:var(--text); }
 .speech-example p { min-height:2lh; }
+.speech-sequence .speech-slider { margin:0; }
+.sequence-caption, .sequence-list li, .sequence-grip, .sequence-delay span {
+  display:flex;
+  align-items:center;
+}
+.sequence-caption {
+  justify-content:space-between;
+  font-size:14px;
+  font-weight:550;
+  color:var(--muted);
+  margin:6px 6px 6px 0;
+}
+.sequence-list { isolation:isolate; }
+.sequence-list li {
+  height:50px;
+  position:relative;
+  border-bottom:1px solid var(--border);
+  background:var(--panel);
+}
+.sequence-list:has(.dragging) li:not(.dragging) { transition:transform .16s ease; }
+.sequence-list li:is(.dragging,.picked) {
+  z-index:1;
+  background:var(--row-hover);
+  box-shadow:0 0 0 2px var(--blue);
+  border-radius:12px;
+}
+.sequence-list li.dragging { box-shadow:0 0 0 2px var(--blue),0 8px 18px #0003; }
+.sequence-grip {
+  cursor:grab;
+  flex:1;
+  align-self:stretch;
+  gap:10px;
+  padding-left:6px;
+  font-weight:550;
+  text-align:left;
+  border-radius:10px;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+.sequence-grip:active:not(:disabled) { transform:none; cursor:grabbing; }
+.sequence-grip svg { color:var(--muted); }
+.sequence-grip:is(:focus-visible,:hover) svg, .picked .sequence-grip svg { color:var(--blue); }
+.sequence-delay, .sequence-inactive { width:92px; font-size:15px; text-align:center; }
+.sequence-inactive { color:var(--muted); }
+.sequence-delay { position:relative; font-weight:550; }
+.sequence-delay span {
+  margin:4px;
+  height:36px;
+  padding-left:5px;
+  gap:7px;
+  justify-content:center;
+  background:var(--field);
+  border:1px solid var(--line);
+  border-radius:10px;
+  font-variant-numeric:tabular-nums;
+}
+.sequence-delay.custom span { color:var(--blue); border-color:currentColor; }
+.sequence-delay:focus-within span { outline:3px solid var(--blue); }
+.speech-form .sequence-delay select {
+  position:absolute;
+  inset:0;
+  margin:0;
+  height:100%;
+  font-size:16px;
+  opacity:0;
+}
+.speech-form .sequence-help { min-height:2.8em; margin-top:12px; }
 .speech-form .speech-preview { width:100%; margin-top:12px; color:var(--blue); }
 .speech-actions {
   justify-content:space-between;
@@ -245,13 +317,13 @@
   .speech-actions button { padding-inline:9px; font-size:14px; }
   .speech-actions .text-btn { padding-left:0; }
   .speech-form .segmented button { font-size:14px; gap:4px; }
-  .speech-tabs svg { display:none; }
+  .sequence-grip { gap:5px; padding-left:3px; font-size:15px; }
   .speech-form .speech-choice { gap:7px; }
 }
 @media (max-height:820px) {
-  dialog:has(.speech-contents) { max-height:calc(100dvh - 16px); }
-  .dialog-content:has(.speech-contents) { padding-block:13px 15px; }
-  .dialog-content:has(.speech-contents)>.section-title:first-child { margin-bottom:6px; }
+  dialog:has(.speech-contents,.speech-sequence) { max-height:calc(100dvh - 16px); }
+  .dialog-content:has(.speech-contents,.speech-sequence) { padding-block:13px 15px; }
+  .dialog-content:has(.speech-contents,.speech-sequence)>.section-title:first-child { margin-bottom:6px; }
   .speech-tabs { margin-bottom:12px; }
   .speech-contents .segmented { margin:6px 0 2px; }
   .speech-form .speech-choice { min-height:44px; }
@@ -261,7 +333,8 @@
 }
 @media (max-height:715px) {
   .speech-example { line-height:1.35; }
-  .speech-form:has(.speech-contents) .speech-actions { margin-top:7px; padding-top:0; border-top:0; }
+  .sequence-list li { height:46px; }
+  .speech-form:has(.speech-contents,.speech-sequence) .speech-actions { margin-top:7px; padding-top:0; border-top:0; }
 }
 @media (forced-colors:active) {
   .speech-slider input,.speech-choice input { appearance:auto; }

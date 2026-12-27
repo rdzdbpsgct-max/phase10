@@ -1,7 +1,20 @@
 import { useState, type CSSProperties } from 'react'
-import { AudioLines, Check, Gauge, Play, RotateCcw, Square, Volume2, VolumeX, ListChecks } from 'lucide-react'
+import {
+  AudioLines,
+  Check,
+  Gauge,
+  Play,
+  RotateCcw,
+  Square,
+  Volume2,
+  VolumeX,
+  ListChecks,
+  ArrowDownUp,
+  Timer,
+} from 'lucide-react'
 import type { HostAnnouncements } from './Announce'
 import { SpeechContents, sampleAnnouncement } from './SpeechContents'
+import { SpeechOrder, seconds } from './SpeechOrder'
 import { defaults, hasContent, voiceFor, voiceId, type SpeechSettings } from './speechSettings'
 import { Modal } from './ui'
 
@@ -48,10 +61,10 @@ function Slider({ label, icon: Icon, min, max, step, value, display, change }: S
 export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
   const { available, voices, closeSettings, speaking, failed, stop } = speech
   const [draft, setDraft] = useState(speech.settings)
-  const [contents, setContents] = useState(false)
+  const [tab, setTab] = useState<'voice' | 'contents' | 'order'>('voice')
   const { voice, volume, rate, content } = draft
   const valid = hasContent(content)
-  const sample = sampleAnnouncement(content)
+  const sample = sampleAnnouncement(draft)
   const selected = voiceFor(voices, voice)
   const missing = voice && selected && voiceId(selected) !== voice
 
@@ -60,19 +73,47 @@ export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
     setDraft({ ...draft, ...patch })
   }
 
+  function reset() {
+    const { voice, volume, rate, order, pause, pauses, content } = defaults
+    if (tab === 'order') update({ order, pause, pauses })
+    else if (tab === 'contents') update({ content })
+    else update({ voice, volume, rate })
+  }
+
   return (
     <Modal title="Sprachansagen" close={() => closeSettings()}>
       <div className="speech-form">
         <div className="segmented speech-tabs" role="group" aria-label="Ansage einstellen">
-          <button type="button" aria-pressed={!contents} onClick={() => setContents(false)}>
-            <AudioLines size={18} /> Stimme &amp; Tempo
+          <button type="button" aria-pressed={tab === 'voice'} onClick={() => setTab('voice')}>
+            <AudioLines size={18} /> Stimme
           </button>
-          <button type="button" aria-pressed={contents} onClick={() => setContents(true)}>
+          <button type="button" aria-pressed={tab === 'contents'} onClick={() => setTab('contents')}>
             <ListChecks size={19} /> Inhalte
           </button>
+          <button type="button" aria-pressed={tab === 'order'} onClick={() => setTab('order')}>
+            <ArrowDownUp size={18} /> Reihenfolge
+          </button>
         </div>
-        {contents ? (
-          <SpeechContents content={content} change={(content) => update({ content })} sample={sample} />
+        {tab === 'order' ? (
+          <div className="speech-sequence">
+            <Slider
+              label="Pause zwischen Ansagen"
+              icon={Timer}
+              min={0}
+              max={5}
+              step={0.5}
+              value={draft.pause}
+              display={seconds(draft.pause)}
+              change={(pause) => update({ pause })}
+            />
+            <SpeechOrder settings={draft} change={update} stop={stop} />
+          </div>
+        ) : tab === 'contents' ? (
+          <SpeechContents
+            content={content}
+            change={(content) => update({ content })}
+            sample={sample.map((part) => part.text).join(' ')}
+          />
         ) : (
           <>
             <label>
@@ -136,7 +177,9 @@ export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
             Wähle unter „Inhalte“ mindestens eine Angabe aus.
           </p>
         )}
-        {contents && !available && <small>Für die Wiedergabe fehlt eine lokale deutsche Stimme.</small>}
+        {tab !== 'voice' && !available && (
+          <small>Für die Wiedergabe fehlt eine lokale deutsche Stimme.</small>
+        )}
         <button
           type="button"
           className="secondary speech-preview"
@@ -153,11 +196,7 @@ export function SpeechDialog({ speech }: { speech: HostAnnouncements }) {
           </p>
         )}
         <div className="speech-actions">
-          <button
-            type="button"
-            className="text-btn"
-            onClick={() => update(contents ? { content: defaults.content } : { ...defaults, content })}
-          >
+          <button type="button" className="text-btn" onClick={reset}>
             <RotateCcw size={17} /> Standardwerte
           </button>
           <button type="button" className="primary" disabled={!valid} onClick={() => closeSettings(draft)}>

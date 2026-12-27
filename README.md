@@ -27,7 +27,14 @@ Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus
 
 Voreingestellt sind Rundensieg, Führung, Geber und Startspieler. Der Beispieltext und die **Testansage** folgen deiner Auswahl sofort. **Speichern** übernimmt sie auch für die manuelle Wiederholung. Wenn ihr eine Pause von den automatischen Ansagen wollt, schaltet sie am Spieltisch aus. Die Inhaltsauswahl bleibt erhalten.
 
-Unter **[Stimme & Tempo](docs/sprachansagen.png)** passt du die Wiedergabe an.
+Unter **[Reihenfolge](docs/ansage-reihenfolge.png)** legst du den Ablauf fest.
+
+1. Ziehe eine Ansage am Griff auf den gewünschten Platz. Du kannst auch zuerst die Ansage und dann die Zielposition antippen. Mit der Tastatur verschiebst du den fokussierten Griff über die Pfeiltasten nach oben oder unten.
+2. Der Regler **Pause zwischen Ansagen** setzt die gemeinsame Wartezeit von 0 bis 5 Sekunden in halben Sekunden. Ohne zusätzliche Pause verbindet die App zusammengehörige Angaben wie bisher.
+3. Unter **Pause danach** kannst du für jede Ansage einen eigenen Abstand wählen. Die individuelle Pause bleibt beim Verschieben erhalten. Mit **Standard** folgt sie wieder dem Regler. Bei einer Sekunde am Regler und zwei Sekunden nach dem Rundensieg wartet die App nach dem Rundensieg genau diese zwei Sekunden.
+4. **Testansage abspielen** nutzt die aktuelle Reihenfolge und die eingestellten Pausen. Die Wartezeit beginnt mit dem Ende des gesprochenen Textes. Deaktivierte Ansagen werden übersprungen. Nach der letzten Ansage folgt keine Wartezeit. **Stopp** beendet auch eine laufende Pause.
+
+Unter **[Stimme](docs/sprachansagen.png)** passt du die Wiedergabe an.
 
 1. Wähle eine lokale deutsche **Stimme** aus. **Automatisch** nutzt die erste passende Stimme auf diesem Gerät. Fehlt deine Auswahl vorübergehend, springt die erste verfügbare deutsche Stimme ein.
 2. Stelle die **Lautstärke** von 0 bis 100 % und das **Sprechtempo** von 0,5× bis 2,0× ein. 0 % schaltet die Ansagen stumm. Die Lautstärke anderer Apps bleibt unverändert.

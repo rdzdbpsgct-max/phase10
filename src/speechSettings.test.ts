@@ -1,16 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { hasContent, localVoices, parseSettings, voiceFor, type AnnouncementContent } from './speechSettings'
+import {
+  hasContent,
+  localVoices,
+  parseSettings,
+  pauseFor,
+  pauseOptions,
+  voiceFor,
+  type AnnouncementContent,
+  type SpeechSettings,
+} from './speechSettings'
 
-const defaults = {
+const defaults: SpeechSettings = {
   voice: '',
   volume: 100,
   rate: 1,
   content: { winner: true, standings: 'leaders', points: false, phases: false, dealer: true, first: true },
+  order: ['winner', 'standings', 'points', 'phases', 'dealer', 'first'],
+  pause: 0,
+  pauses: {},
 }
 const previous = { voice: 'stimme-blau', volume: 63, rate: 1.3 }
-const custom = {
+const custom: SpeechSettings = {
   ...previous,
   content: { winner: false, standings: 'all', points: true, phases: true, dealer: false, first: false },
+  order: ['points', 'phases', 'dealer', 'first', 'standings', 'winner'],
+  pause: 1.5,
+  pauses: { standings: 0, phases: 5 },
 }
 
 describe('Gespeicherte Spracheinstellungen', () => {
@@ -50,12 +65,13 @@ describe('Ansageinhalte', () => {
   }
 
   it('übernimmt vorhandene Stimme, Lautstärke und Tempo aus Speicherständen ohne Inhalte', () => {
-    expect(parseSettings(JSON.stringify(previous))).toEqual({ ...previous, content: defaults.content })
+    expect(parseSettings(JSON.stringify(previous))).toEqual({ ...defaults, ...previous })
   })
 
   it('ergänzt fehlende und ungültige Inhaltsfelder einzeln', () => {
     const content = { winner: false, standings: 'top3', points: 1, phases: true, first: 'false' }
     expect(parseSettings(JSON.stringify({ ...previous, content }))).toEqual({
+      ...defaults,
       ...previous,
       content: { ...defaults.content, winner: false, phases: true },
     })
@@ -64,8 +80,8 @@ describe('Ansageinhalte', () => {
   it('setzt bei vollständig deaktivierten oder beschädigten Inhalten nur die Inhalte zurück', () => {
     expect(hasContent(empty)).toBe(false)
     for (const content of [empty, null, false, 'all', []]) {
-      expect(parseSettings(JSON.stringify({ ...previous, content }))).toEqual({
-        ...previous,
+      expect(parseSettings(JSON.stringify({ ...custom, content }))).toEqual({
+        ...custom,
         content: defaults.content,
       })
     }
@@ -85,6 +101,51 @@ describe('Ansageinhalte', () => {
       const content = { ...empty, ...choice }
       expect(hasContent(content)).toBe(true)
       expect(parseSettings(JSON.stringify({ ...previous, content })).content).toEqual(content)
+    }
+  })
+})
+
+describe('Reihenfolge und Pausen', () => {
+  it('ergänzt ältere Einstellungen ohne die bisherige Auswahl zu ändern', () => {
+    const old = { ...previous, content: custom.content }
+    expect(parseSettings(JSON.stringify(old))).toEqual({ ...defaults, ...old })
+  })
+
+  it('übernimmt nur vollständige Reihenfolgen mit jedem Eintrag genau einmal', () => {
+    expect(parseSettings(JSON.stringify(custom))).toEqual(custom)
+    const tail = custom.order.slice(1)
+    const invalid = [null, 'winner', [], tail, [...custom.order, 'first'], ['first', ...tail], ['x', ...tail]]
+    for (const order of invalid) {
+      expect(parseSettings(JSON.stringify({ ...custom, order }))).toEqual({
+        ...custom,
+        order: defaults.order,
+      })
+    }
+  })
+
+  it('erlaubt für alle Pausen halbe Sekunden von 0 bis 5 einschließlich', () => {
+    expect(pauseOptions).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5])
+    for (const pause of pauseOptions) {
+      const settings = { ...custom, pause, pauses: { first: pause } }
+      expect(parseSettings(JSON.stringify(settings))).toEqual(settings)
+    }
+  })
+
+  it('behält eine ausdrücklich gewählte Null und verwendet sonst die allgemeine Pause', () => {
+    const settings = parseSettings(JSON.stringify(custom))
+    expect(pauseFor(settings, 'standings')).toBe(0)
+    expect(pauseFor(settings, 'phases')).toBe(5)
+    expect(pauseFor(settings, 'points')).toBe(1.5)
+  })
+
+  it('verwirft ungültige Pausen einzeln und ignoriert fremde Felder', () => {
+    for (const invalid of [-0.5, 5.5, 1.25, '1.5', false, null]) {
+      const pauses = { ...custom.pauses, winner: invalid, unknown: 2, constructor: 1 }
+      const settings = parseSettings(JSON.stringify({ ...custom, pause: invalid, pauses }))
+      expect(settings).toEqual({ ...custom, pause: 0 })
+    }
+    for (const pauses of [null, 1, '2', [0, 1]]) {
+      expect(parseSettings(JSON.stringify({ ...custom, pauses }))).toEqual({ ...custom, pauses: {} })
     }
   })
 })

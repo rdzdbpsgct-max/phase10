@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SlidersHorizontal, Volume2, Square } from 'lucide-react'
 import type { LiveScore } from './liveScore'
-import { roundAnnouncement } from './roundAnnouncement'
+import { announcementPlan, type SpeechPart } from './roundAnnouncement'
 import {
   defaults,
   localVoices,
@@ -22,22 +22,28 @@ function readPreference() {
   }
 }
 
+type PlaybackSession = { line?: SpeechSynthesisUtterance; timer?: number }
+
 // Der Spieltisch behält eine Stimme über Runden- und Ansichtswechsel hinweg.
 // Im QR-Fenster gibt es nur die manuelle Wiedergabe.
 function useSpeech(settings: SpeechSettings = defaults) {
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [speaking, setSpeaking] = useState(false)
   const [failed, setFailed] = useState(false)
-  const current = useRef<SpeechSynthesisUtterance | null>(null)
+  const current = useRef<PlaybackSession | null>(null)
+
+  const cancel = useCallback(() => {
+    const active = current.current
+    current.current = null
+    if (active?.timer !== undefined) window.clearTimeout(active.timer)
+    if (active?.line) window.speechSynthesis.cancel()
+  }, [])
 
   const stop = useCallback(() => {
-    if (current.current) {
-      current.current = null
-      window.speechSynthesis.cancel()
-      setSpeaking(false)
-    }
+    cancel()
+    setSpeaking(false)
     setFailed(false)
-  }, [])
+  }, [cancel])
 
   useEffect(() => {
     const synth = window.speechSynthesis
@@ -47,44 +53,56 @@ function useSpeech(settings: SpeechSettings = defaults) {
     synth.addEventListener('voiceschanged', update)
     return () => {
       synth.removeEventListener('voiceschanged', update)
-      if (current.current) {
-        current.current = null
-        synth.cancel()
-      }
+      cancel()
     }
-  }, [])
+  }, [cancel])
 
-  function play(text: string, options = settings) {
+  function play(plan: SpeechPart[], options = settings) {
     stop()
     const voice = voiceFor(voices, options.voice)
-    if (!text || !voice || !options.volume) return
-    try {
-      const line = new SpeechSynthesisUtterance(text)
-      line.voice = voice
-      line.lang = voice.lang
-      line.volume = options.volume / 100
-      line.rate = options.rate
-      function finish(error: boolean) {
-        // Ein spätes Ende der alten Ansage darf die neue nicht unterbrechen.
-        if (current.current !== line) return
-        current.current = null
-        setSpeaking(false)
-        setFailed(error)
-      }
-      line.onend = () => finish(false)
-      line.onerror = () => finish(true)
-      current.current = line
-      setSpeaking(true)
-      window.speechSynthesis.speak(line)
-    } catch {
+    if (!plan.length || !voice || !options.volume) return
+    const session: PlaybackSession = {}
+    current.current = session
+    setSpeaking(true)
+
+    function finish(error: boolean) {
+      if (current.current !== session) return
       current.current = null
       setSpeaking(false)
-      setFailed(true)
+      setFailed(error)
     }
+
+    function speak(index: number) {
+      if (current.current !== session) return
+      session.timer = undefined
+      const { text, pause } = plan[index]
+      try {
+        const line = new SpeechSynthesisUtterance(text)
+        line.voice = voice
+        line.lang = voice.lang
+        line.volume = options.volume / 100
+        line.rate = options.rate
+        session.line = line
+        line.onend = () => {
+          if (current.current !== session || session.line !== line) return
+          session.line = undefined
+          if (index + 1 === plan.length) return finish(false)
+          // Erst nach dem tatsächlichen Sprachende warten, unabhängig vom Sprechtempo.
+          session.timer = window.setTimeout(() => speak(index + 1), pause * 1000)
+        }
+        line.onerror = () => {
+          if (session.line === line) finish(true)
+        }
+        window.speechSynthesis.speak(line)
+      } catch {
+        finish(true)
+      }
+    }
+    speak(0)
   }
 
   function announcement(score: LiveScore, lastWinner?: string) {
-    return roundAnnouncement(score, lastWinner, settings.content)
+    return announcementPlan(score, lastWinner, settings)
   }
   return {
     voices,
@@ -140,8 +158,8 @@ type Props = { score: LiveScore; lastWinner?: string }
 
 function Playback({ speech, score, lastWinner }: Props & { speech: Speech }) {
   const { speaking, stop, play } = speech
-  const text = speech.announcement(score, lastWinner)
-  if ((!speech.available || speech.muted || !text) && !speaking) return null
+  const plan = speech.announcement(score, lastWinner)
+  if ((!speech.available || speech.muted || !plan.length) && !speaking) return null
   const title = speaking ? 'Ansage stoppen' : score.winner !== null ? 'Endstand ansagen' : 'Runde ansagen'
   return (
     <button
@@ -149,7 +167,7 @@ function Playback({ speech, score, lastWinner }: Props & { speech: Speech }) {
       className="icon-btn voice-play"
       aria-label={title}
       title={title}
-      onClick={() => (speaking ? stop() : play(text))}
+      onClick={() => (speaking ? stop() : play(plan))}
     >
       {speaking ? <Square size={18} /> : <Volume2 size={21} />}
       <span>{speaking ? 'Stopp' : 'Ansage'}</span>
