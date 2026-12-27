@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { BookOpen, Calculator, ExternalLink, Layers, Minus, Plus } from 'lucide-react'
+import { BookOpen, Calculator, ExternalLink, Layers, Minus, Plus, Undo2, X } from 'lucide-react'
 import { countPoints, type Rules } from './game'
 import { Modal, Footer } from './ui'
+import './counter.css'
 
 const run = (n: number, start = 2) => Array.from({ length: n }, (_, i) => start + i)
 const set = (n: number, value: number) => Array<number>(n).fill(value)
@@ -20,7 +21,7 @@ export const phases = [
 
 export function Example({ phase }: { phase: number }) {
   return (
-    <div className="example">
+    <span className="example">
       {phases[phase - 1].groups.map((group, g) => (
         <span key={g} className="row-cards">
           {group.map((value, i) => (
@@ -30,7 +31,54 @@ export function Example({ phase }: { phase: number }) {
           ))}
         </span>
       ))}
-    </div>
+    </span>
+  )
+}
+
+const combinations = [
+  'Bilde zwei Gruppen aus je drei gleichen Zahlen. Beide Gruppen dürfen sogar die gleiche Zahl zeigen.',
+  'Sammle dreimal die gleiche Zahl und dazu vier Zahlen, die direkt aufeinanderfolgen.',
+  'Sammle viermal die gleiche Zahl und dazu vier Zahlen, die direkt aufeinanderfolgen.',
+  'Lege sieben aufeinanderfolgende Zahlen aus. Zwischen zwei Karten darf keine Zahl fehlen.',
+  'Lege acht aufeinanderfolgende Zahlen aus. Zwischen zwei Karten darf keine Zahl fehlen.',
+  'Lege neun aufeinanderfolgende Zahlen aus. Zwischen zwei Karten darf keine Zahl fehlen.',
+  'Bilde zwei Gruppen aus je vier gleichen Zahlen. Beide Gruppen dürfen die gleiche Zahl zeigen.',
+  'Sammle sieben Karten in derselben Farbe. Die Zahlen dürfen sich wiederholen und brauchen keine Reihenfolge.',
+  'Bilde eine Gruppe aus fünf gleichen Zahlen und ein Paar aus zwei gleichen Zahlen.',
+  'Bilde eine Gruppe aus fünf gleichen Zahlen und eine zweite aus drei gleichen Zahlen.',
+]
+
+export function PhaseGuide({ phase, target, close }: { phase: number; target: number; close: () => void }) {
+  const [step, setStep] = useState(phase)
+  return (
+    <Modal title={'Phase ' + step} close={close}>
+      <div className="phase-guide" aria-live="polite">
+        <h3>{phases[step - 1].title}</h3>
+        <Example phase={step} />
+        <p>
+          {combinations[step - 1]} {step !== 8 && 'Die Farben sind egal.'}
+        </p>
+        <small>
+          Lege die ganze Phase auf einmal aus. Joker dürfen fehlende Karten ersetzen. Eine Zahlenkarte muss
+          dabei sein.
+        </small>
+      </div>
+      {target > 1 && (
+        <div className="phase-jump" role="group" aria-label="Phasen nachschlagen">
+          {phases.slice(0, target).map(({ title }, i) => (
+            <button
+              key={title}
+              aria-label={'Phase ' + (i + 1) + ' nachschlagen'}
+              aria-pressed={i + 1 === step}
+              className={i + 1 === phase ? 'own-phase' : ''}
+              onClick={() => setStep(i + 1)}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+    </Modal>
   )
 }
 
@@ -41,6 +89,51 @@ const cardTypes = (joker: Rules['joker']) =>
     ['↷', 'Aussetzen', 15],
     ['★', 'Joker', joker],
   ] as const
+
+function CardMark({ kind }: { kind: number }) {
+  return (
+    <svg className="counter-mark" viewBox="0 0 100 60" aria-hidden="true">
+      {kind < 2 ? (
+        <text
+          x="51"
+          y="46"
+          textAnchor="middle"
+          transform="rotate(-6 50 30)"
+          fontWeight="900"
+          fontSize={kind === 0 ? 49 : 35}
+          letterSpacing="-1.5"
+          fill="white"
+        >
+          {kind === 0 ? '1–9' : '10–12'}
+        </text>
+      ) : kind === 2 ? (
+        <g fill="none" stroke="white" strokeWidth="8">
+          <circle cx="50" cy="30" r="23" />
+          <path d="M34 46 66 14" />
+        </g>
+      ) : (
+        <g transform="rotate(10 50 30)">
+          <path
+            d="M50 4 58 20 76 23 63 36 66 54 50 46 34 54 37 36 24 23 42 20Z"
+            stroke="white"
+            strokeWidth="4"
+            strokeLinejoin="round"
+            fill="#fffbe7"
+          />
+          <path d="M50 10 55 24 69 25 58 34 61 48 50 40 39 48 42 34 31 25 45 24Z" fill="#ffd13d" />
+          <path d="M50 10 50 30 31 25 45 24Z" fill="#fff78c" />
+          <path d="M50 30 58 34 61 48 50 40 39 48Z" fill="#f19200" />
+          <path
+            d="M16 4Q17 13 24 13 17 13 16 22 15 13 8 13 15 13 16 4M85 34Q86 41 92 41 86 41 85 48 84 41 78 41 84 41 85 34"
+            fill="white"
+          />
+        </g>
+      )}
+    </svg>
+  )
+}
+
+const handLimit = 10
 
 export function Counter({
   joker,
@@ -53,54 +146,113 @@ export function Counter({
   apply?: (value: number) => void
   name?: string
 }) {
-  const [values, setValues] = useState([0, 0, 0, 0])
-  const total = countPoints(values, joker)
-  const amount = values.reduce((a, b) => a + b, 0)
-  function change(index: number, diff: number) {
-    setValues(values.map((v, i) => (i === index ? v + diff : v)))
+  // Die Reihenfolge erlaubt, auch eine einzelne Karte aus der Mitte zu entfernen.
+  const [history, setHistory] = useState<number[][]>([[]])
+  const hand = history[history.length - 1]
+  const types = cardTypes(joker)
+  const counts = types.map((_, kind) => hand.filter((card) => card === kind).length)
+  const total = countPoints(counts, joker)
+  const full = hand.length === handLimit
+
+  function update(next: number[]) {
+    setHistory((previous) => [...previous, next])
   }
+
+  function remove(position: number) {
+    update(hand.filter((_, index) => index !== position))
+  }
+
   return (
     <Modal title="Punkterechner" close={close}>
-      <p className="muted break-words">{name ? 'Restkarten von ' + name : 'Zähle die übrigen Handkarten.'}</p>
-      {cardTypes(joker).map(([label, desc, n], i) => (
-        <div className="count-row" key={label}>
-          <span className={'mini-card c' + i}>{label}</span>
-          <span className="grow">
-            {desc}
-            <small>je {n} Punkte</small>
-          </span>
+      <div className="card-counter">
+        {name && (
+          <p className="counter-name">
+            Restkarten von <strong>{name}</strong>
+          </p>
+        )}
+        <p className="counter-tip">Tippe pro Restkarte auf den passenden Stapel.</p>
+        <div className="counter-deck">
+          {types.map(([, desc, value], kind) => (
+            <div className={'counter-kind-' + kind} key={kind}>
+              <button
+                type="button"
+                className="counter-add"
+                aria-label={desc + ' mehr'}
+                aria-description={value + ' Punkte pro Karte, bisher ' + counts[kind] + ' gezählt'}
+                disabled={full}
+                onClick={() => update([...hand, kind])}
+              >
+                <span>{kind < 2 ? 'Zahlen' : desc}</span>
+                <CardMark kind={kind} />
+                <b>
+                  <Plus size={15} strokeWidth={3} />
+                  {value} Pkt.
+                </b>
+              </button>
+              <button
+                type="button"
+                className="counter-minus"
+                aria-label={desc + ' weniger'}
+                disabled={!counts[kind]}
+                onClick={() => remove(hand.lastIndexOf(kind))}
+              >
+                <Minus size={18} />
+                <strong>{counts[kind]}×</strong>
+              </button>
+            </div>
+          ))}
+        </div>
+        <div className="counter-toolbar">
+          <strong>
+            {hand.length} von {handLimit} Karten
+          </strong>
           <button
-            className="icon-btn"
-            disabled={!values[i]}
-            onClick={() => change(i, -1)}
-            aria-label={desc + ' weniger'}
+            type="button"
+            className="text-btn"
+            disabled={history.length === 1}
+            onClick={() => setHistory((previous) => previous.slice(0, -1))}
           >
-            <Minus size={19} />
-          </button>
-          <strong>{values[i]}</strong>
-          <button
-            className="icon-btn"
-            disabled={amount >= 10}
-            onClick={() => change(i, 1)}
-            aria-label={desc + ' mehr'}
-          >
-            <Plus size={19} />
+            <Undo2 size={17} /> Rückgängig
           </button>
         </div>
-      ))}
-      <div className="section-title my-5">
-        <span>{amount} von 10 Karten</span>
-        <h2 aria-live="polite">{total} Punkte</h2>
+        <div className="counter-hand" role="group" aria-label="Gezählte Karten">
+          {hand.map((kind, position) => (
+            <button
+              type="button"
+              className={'counter-kind-' + kind}
+              key={position}
+              aria-label={'Karte ' + (position + 1) + ' – ' + types[kind][1] + ' entfernen'}
+              onClick={() => remove(position)}
+            >
+              <CardMark kind={kind} />
+              <X size={12} strokeWidth={3} aria-hidden="true" />
+            </button>
+          ))}
+          {Array.from({ length: handLimit - hand.length }, (_, i) => (
+            <span key={i + hand.length} aria-hidden="true" />
+          ))}
+        </div>
+        <div className="counter-total">
+          <small>{hand.length ? 'Zum Entfernen Karte antippen' : 'Noch keine Karte gezählt'}</small>
+          <h2 aria-live="polite" aria-atomic="true">
+            {total} Punkte
+          </h2>
+        </div>
+        {apply ? (
+          <button type="button" className="primary w-full" onClick={() => apply(total)}>
+            {total} Punkte übernehmen
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="secondary w-full"
+            disabled={!hand.length}
+            onClick={() => update([])}
+          >
+            Zurücksetzen
+          </button>
+        )}
       </div>
-      {apply ? (
-        <button className="primary w-full" onClick={() => apply(total)}>
-          {total} Punkte übernehmen
-        </button>
-      ) : (
-        <button className="secondary w-full" onClick={() => setValues([0, 0, 0, 0])}>
-          Zurücksetzen
-        </button>
-      )}
     </Modal>
   )
 }

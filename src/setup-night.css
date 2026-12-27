@@ -1,0 +1,120 @@
+.start-dock { display: none; }
+@media (max-width:760px) {
+  .modes .start { display:none; }
+  .start-dock {
+    display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+    background:var(--header); border:1px solid var(--line); border-radius:18px;
+    box-shadow:0 6px 26px #040e2533; position:sticky; z-index:3;
+    top:calc(6px + env(safe-area-inset-top));
+    padding:9px 10px 11px 16px;
+  }
+  .start-dock .text-btn { text-align:left; color:var(--text); font-size:16px; }
+  .start-dock .text-btn small { font-size:12px; }
+  .start-dock .primary { flex:1; max-width:60%; font-size:17px; padding-inline:9px; }
+  .setup-grid :is(button,input,select) { scroll-margin-block:86px; }
+  .setup-grid .modes { order:1; padding-bottom:6px; }
+}
+@media (max-width:355px) {
+  .start-dock { padding-left:10px; }
+  .start-dock .primary { font-size:15px; }
+}
+.seating-actions {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  white-space: nowrap;
+}
+
+.draw-dealer svg {
+  color: var(--gold);
+}
+
+.seat-entry {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+/* Auch über der Rolle bleibt die volle Zeilenhöhe zum Antippen des Namens. */
+.seat-entry input[aria-describedby] {
+  padding-bottom: 16px;
+}
+
+.seat-entry > span {
+  position: absolute;
+  bottom: 4px;
+  left: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px;
+  pointer-events: none;
+}
+
+.seat-starter {
+  color: var(--good);
+}
+
+.seat-dealer,
+.dealer-choice[aria-pressed='true'] > span {
+  color: var(--gold);
+}
+
+.dealer-choice > span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.dealer-choice[aria-pressed='true'] > span {
+  background: color-mix(in srgb, var(--gold) 13%, transparent);
+}
+
+@media (max-width: 880px) {
+  .seat-entry > span {
+    left: 7px;
+  }
+}
+
+@media (max-width: 460px), (min-width: 761px) and (max-width: 960px) {
+  .seating-actions {
+    gap: 8px;
+  }
+
+  .seating-actions .shuffle {
+    width: 44px;
+  }
+
+  .seating-actions .shuffle span {
+    display: none;
+  }
+}
+
+@media (max-width: 365px) {
+  .players h2 > svg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .draw-dealer .rolled {
+    animation: dealer-toss 460ms ease-out;
+  }
+
+  .dealer-choice[aria-pressed='true'] > span {
+    animation: dealer-catch 360ms ease-out;
+  }
+}
+
+@keyframes dealer-toss {
+  45% { transform: translateY(-5px) rotate(195deg); }
+  80% { transform: translateY(1px) rotate(370deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dealer-catch {
+  from { transform: scale(.8) rotate(-12deg); }
+  65% { transform: scale(1.13) rotate(5deg); }
+}

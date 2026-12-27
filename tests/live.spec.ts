@@ -745,3 +745,63 @@ test.describe('Push-Erinnerungen', () => {
     }
   })
 })
+
+test('Tischmodus schützt Handypunkte vor paralleler Wertung und zeigt Zuschauern die nächste Runde', async ({
+  browser,
+  page,
+}) => {
+  const guest = await browser.newContext()
+  const spectator = await browser.newContext()
+  try {
+    const { button, url } = await openShare(page, guest, spectator)
+    for (const seat of [1, 3, 4]) await score(page, seat).fill('10')
+    await button('Tischmodus').click()
+    const table = page.getByRole('dialog', { name: 'Tischmodus' })
+    await expect(table).toBeVisible()
+
+    const viewer = await spectator.newPage()
+    await viewer.goto(url.href)
+    await viewer.getByRole('button', { name: 'Tischmodus', exact: true }).click({ timeout: 15_000 })
+    const screen = viewer.getByRole('dialog', { name: 'Tischmodus' })
+    const card = screen.getByRole('region', { name: 'Spielstand für Spieler 2' })
+    await expect(screen.getByText('Live · Nur Ansicht')).toBeVisible()
+    await expect(card.getByText('Noch offen')).toBeVisible()
+
+    const { phone, points, phase, send } = await requestSeat(guest, url, 2)
+    await table.getByRole('button', { name: 'Spieler 2 zulassen' }).click()
+    await expect(points).toBeEditable()
+    const edit = table.getByRole('button', { name: 'Wertung für Spieler 2' })
+    await edit.click()
+    const sheet = page.getByRole('dialog', { name: 'Restpunkte', exact: true })
+    await sheet.getByRole('button', { name: '25 Punkte', exact: true }).click()
+    const save = sheet.getByRole('button', { name: 'Übernehmen' })
+    await expect(save).toBeEnabled()
+
+    await phone.getByRole('button', { name: 'Hand leer, 0 Punkte', exact: true }).click()
+    await expect(points).toHaveValue('0')
+    await expect(phase).toHaveAttribute('aria-pressed', 'true')
+    await expect(sheet.getByLabel('Restpunkte für Spieler 2')).toHaveValue('25')
+    await expect(card.getByText('Noch offen')).toBeVisible()
+    await send.click()
+    await expect(sheet.getByRole('alert')).toContainText('Der Eintrag hat sich inzwischen geändert.')
+    await expect(save).toHaveCount(0)
+    await sheet.getByRole('button', { name: 'Zum Spielstand' }).click()
+    await expect(edit).toHaveText('Hand leer')
+
+    await expect(card.getByText('Hand leer')).toBeVisible()
+    await expect(card.getByText('Ausgelegt')).toBeVisible()
+    await expect(screen.getByRole('textbox')).toHaveCount(0)
+    await expect(
+      screen.getByRole('button', {
+        name: /Wertung für|Phase ausgelegt von|Runde werten|Weiter werten|Runde abschließen|Mein Eintrag/,
+      }),
+    ).toHaveCount(0)
+    await table.getByRole('button', { name: 'Runde abschließen' }).click()
+    await expect(screen.getByRole('heading', { name: 'Runde 2', exact: true })).toBeVisible()
+    await expect(card.getByText('Phase 2', { exact: true })).toBeVisible()
+    await expect(card.getByText('Noch offen')).toBeVisible()
+    await expectNoArchive(viewer)
+  } finally {
+    await Promise.all([guest.close(), spectator.close()])
+  }
+})

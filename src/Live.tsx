@@ -23,8 +23,10 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { Avatar, Brand } from './art'
-import { Example, phases } from './Rules'
+import { PhaseGuide, phases } from './Rules'
 import { Modal } from './ui'
+import { useScreenAwake, type ScreenMode } from './useScreenAwake'
+import { RoundBar } from './TableMode'
 import { PlayerPanel } from './LivePlayer'
 import { PhonePush } from './PhonePush'
 import { SeatPush, type HostPhones } from './SeatPush'
@@ -170,44 +172,6 @@ function Invite({ link }: { link: string }) {
       )}
     </>
   )
-}
-
-type ScreenMode = 'on' | 'off' | 'blocked'
-
-// Beim Tabwechsel gibt der Browser den Wake Lock automatisch frei.
-function useScreenAwake(enabled: boolean, setMode: (value: ScreenMode) => void) {
-  useEffect(() => {
-    if (!enabled) return
-    let active = true
-    let lock: WakeLockSentinel | undefined
-    async function request() {
-      if (document.hidden || (lock && !lock.released)) return
-      try {
-        const next = await navigator.wakeLock.request('screen')
-        if (!active) {
-          void next.release()
-          return
-        }
-        lock = next
-        next.addEventListener(
-          'release',
-          () => {
-            if (active && !document.hidden && lock === next) setMode('blocked')
-          },
-          { once: true },
-        )
-      } catch {
-        if (active && !document.hidden) setMode('blocked')
-      }
-    }
-    void request()
-    document.addEventListener('visibilitychange', request)
-    return () => {
-      active = false
-      document.removeEventListener('visibilitychange', request)
-      void lock?.release()
-    }
-  }, [enabled, setMode])
 }
 
 type Decide = (id: number, allow: boolean) => void
@@ -472,6 +436,7 @@ function SharedBoard({
           </p>
         </div>
       </div>
+      {access && !winnerName && <RoundBar score={score} me={me} reminder={access.reminder} />}
       {access && !winnerName && <PlayerPanel score={score} access={access} submit={submit} />}
       {viewer && access?.assignment?.approved && access.pushId !== undefined && !winnerName && (
         <PhonePush
@@ -562,10 +527,7 @@ function SharedBoard({
         </p>
       )}
       {example !== null && (
-        <Modal title={'Phase ' + example} close={() => setExample(null)}>
-          <p className="muted mb-4">{phases[example - 1].title}</p>
-          <Example phase={example} />
-        </Modal>
+        <PhaseGuide phase={example} target={rules.target} close={() => setExample(null)} />
       )}
     </>
   )

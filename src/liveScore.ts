@@ -24,8 +24,8 @@ export type LiveScore = {
 }
 
 // Nur Anzeigedaten übertragen. Auch importierte Regeln können weitere Felder enthalten.
-export function liveScore(game: Match): LiveScore {
-  const { standings, active, dealer, winner, tiebreak } = evaluate(game)
+export function liveScore(game: Match, board = evaluate(game)): LiveScore {
+  const { standings, active, dealer, winner, tiebreak } = board
   const { mode, target, joker } = game.rules
   const playing = new Set(active)
   const rows = standings.map(({ index, phase, completed, points, rank }) => {

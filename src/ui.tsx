@@ -15,6 +15,7 @@ export function Modal({ title, children, close }: { title: string; children: Rea
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         close()
       }}
       onClick={(e) => {

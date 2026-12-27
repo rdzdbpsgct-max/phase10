@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react'
 import {
   Users,
   Layers,
+  Dices,
   Shuffle,
   Plus,
   X,
@@ -17,6 +18,7 @@ import {
 import { Avatar, CardFan, faceCount, ModeArt } from './art'
 import { Joker, Modal, Radio } from './ui'
 import { id, namesOf, type Setup, type Seat } from './store'
+import './setup-night.css'
 
 type Props = { setup: Setup; change: (setup: Setup) => void; begin: () => void }
 const modes = [
@@ -31,9 +33,12 @@ export default function NewGame({ setup, change, begin }: Props) {
   const [more, setMore] = useState(false)
   const [drag, setDrag] = useState<{ start: number; end: number } | null>(null)
   const [mix, setMix] = useState(0)
+  const [draw, setDraw] = useState(0)
   const target = useRef(rules.target === 10 ? 5 : rules.target)
   const list = useRef<HTMLDivElement>(null)
+  const choices = useRef<HTMLElement>(null)
   const names = namesOf(seats)
+  const starter = (dealer + 1) % seats.length
   const keys = names.map((name) => name.normalize().toLowerCase())
   const duplicate = new Set(keys).size !== names.length
   const mode = rules.mode === 'fixed' ? 'fixed' : rules.target === 10 ? 'classic' : 'short'
@@ -45,6 +50,11 @@ export default function NewGame({ setup, change, begin }: Props) {
   function order(next: Seat[]) {
     const newDealer = next.indexOf(seats[dealer])
     change({ ...setup, seats: next, dealer: newDealer < 0 ? 0 : newDealer })
+  }
+
+  function drawDealer() {
+    change({ ...setup, dealer: Math.floor(Math.random() * seats.length) })
+    setDraw((n) => n + 1)
   }
 
   function shuffle() {
@@ -114,14 +124,26 @@ export default function NewGame({ setup, change, begin }: Props) {
               <Users />
               Spieler <span className="badge">{seats.length}</span>
             </h2>
-            <button
-              type="button"
-              className="text-btn shuffle"
-              onClick={shuffle}
-              title="Sitzreihenfolge mischen"
-            >
-              <Shuffle size={18} /> Mischen
-            </button>
+            <div className="seating-actions">
+              <button type="button" className="text-btn draw-dealer" onClick={drawDealer}>
+                <Dices key={draw} size={19} className={draw ? 'rolled' : undefined} />
+                Geber auslosen
+              </button>
+              <button
+                type="button"
+                className="text-btn shuffle"
+                onClick={shuffle}
+                aria-label="Mischen"
+                title="Sitzreihenfolge mischen"
+              >
+                <Shuffle size={18} /> <span>Mischen</span>
+              </button>
+            </div>
+          </div>
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            <span key={draw}>
+              Platz {dealer + 1} gibt Karten. Platz {starter + 1} fängt an.
+            </span>
           </div>
           <div className="player-list" ref={list}>
             {seats.map(({ id, name, face }, i) => (
@@ -166,24 +188,58 @@ export default function NewGame({ setup, change, begin }: Props) {
                 >
                   <Avatar face={face} />
                 </button>
-                <input
-                  aria-label={'Name Spieler ' + (i + 1)}
-                  placeholder={'Spieler ' + (i + 1)}
-                  value={name}
-                  onChange={(e) => update(i, { name: e.target.value })}
-                  maxLength={32}
-                  autoComplete="off"
-                  autoCapitalize="words"
-                  onFocus={(e) => e.target.select()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault()
-                      const inputs = list.current!.querySelectorAll('input')
-                      if (i + 1 < inputs.length) inputs[i + 1].focus()
-                      else e.currentTarget.blur()
-                    }
-                  }}
-                />
+                <div className="seat-entry">
+                  <input
+                    aria-label={'Name Spieler ' + (i + 1)}
+                    aria-describedby={i === dealer || i === starter ? 'seat-role-' + i : undefined}
+                    placeholder={'Spieler ' + (i + 1)}
+                    value={name}
+                    onChange={(e) => update(i, { name: e.target.value })}
+                    maxLength={32}
+                    autoComplete="off"
+                    autoCapitalize="words"
+                    onFocus={(e) => e.target.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        const inputs = list.current!.querySelectorAll('input')
+                        if (i + 1 < inputs.length) inputs[i + 1].focus()
+                        else e.currentTarget.blur()
+                      }
+                    }}
+                  />
+                  {(i === dealer || i === starter) && (
+                    <span id={'seat-role-' + i} className={i === dealer ? 'seat-dealer' : 'seat-starter'}>
+                      {i === dealer ? 'Gibt Karten' : 'Fängt an'}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="icon-btn dealer-choice"
+                  aria-label={names[i] + ' als ersten Geber wählen'}
+                  aria-pressed={i === dealer}
+                  title="Als ersten Geber wählen"
+                  onClick={() => change({ ...setup, dealer: i })}
+                >
+                  <span key={i === dealer ? draw : 0}>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      width="22"
+                      height="22"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                    >
+                      <path d="M7.5 20.5a2 2 0 0 1-2.4-1.4L1.8 6.8a2 2 0 0 1 1.4-2.5L10 2.5" />
+                      <g transform="rotate(10 15 13)">
+                        <rect x="9" y="5" width="12" height="16" rx="2.2" />
+                        <path d="m15 9 2.9 4-2.9 4-2.9-4Z" fill="currentColor" stroke="none" />
+                      </g>
+                    </svg>
+                  </span>
+                </button>
                 <button
                   type="button"
                   className="icon-btn remove"
@@ -212,7 +268,7 @@ export default function NewGame({ setup, change, begin }: Props) {
             </p>
           )}
         </section>
-        <section className="panel modes">
+        <section ref={choices} className="panel modes">
           <div className="section-title">
             <h2>
               <Layers />
@@ -295,6 +351,24 @@ export default function NewGame({ setup, change, begin }: Props) {
             Spiel starten
           </button>
         </section>
+        <div className="start-dock">
+          <button
+            type="button"
+            className="text-btn"
+            aria-label="Spielmodus ändern"
+            onClick={() => choices.current?.scrollIntoView({ block: 'center' })}
+          >
+            <span>
+              <small>Spielmodus</small>
+              {mode === 'short' ? 'Bis Phase ' + rules.target : mode === 'fixed' ? '10 Runden' : 'Klassisch'}
+            </span>
+            <ChevronDown size={18} />
+          </button>
+          <button className="primary" type="submit" disabled={duplicate}>
+            <Play size={18} fill="currentColor" />
+            Spiel starten
+          </button>
+        </div>
       </form>
       <div className="storage-note">
         <ShieldCheck size={17} />

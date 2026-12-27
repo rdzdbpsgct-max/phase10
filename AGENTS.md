@@ -8,6 +8,8 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 - `src/game.ts` berechnet Punkte, Phasen, Ränge, Geber und Stechen ausschließlich aus dem Rundenprotokoll.
 - `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
 - `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
+- `src/TableMode.tsx` zeigt den Tischmodus aus `LiveScore`. Nur die Spielleitung übergibt die Aktionen für `src/QuickScore.tsx`. `src/tableOrder.ts` ermittelt den nächsten aktiven Sitz im Uhrzeigersinn. Ansagen verwenden ausschließlich lokale deutsche Stimmen.
+- `src/GameRecap.tsx` und `src/recap.ts` leiten den Partierückblick aus den bestätigten Runden ab. Die Live-Ansicht erhält keine Historie.
 - `src/Live.tsx` zeigt QR-Freigabe, Anfragen und Spielstand für `#live=`. `src/LivePlayer.tsx` enthält die persönliche Eingabe. `src/liveConnection.ts` verbindet bis zu acht Geräte per PeerJS und WebRTC. `src/liveScore.ts` begrenzt und prüft die Anzeigedaten.
 - `src/liveSeats.ts` prüft die vom Spielleiter erteilten Sitzrechte und Versionen, `src/liveEntry.ts` die eigenen Restpunkte und den Phasenstatus. Der Host ermittelt den Sitz aus der Verbindung. Nur der Spieltisch darf Runden abschließen.
 - `src/Rules.tsx` enthält Phasenbeispiele und Rechner. `src/art.tsx` enthält die eigenen SVG-Illustrationen.
@@ -43,6 +45,7 @@ GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung
 ## Fallstricke
 
 - Die Sitzindizes bleiben über die Partie konstant. Der Spieltisch sortiert automatisch nach dem Rang der abgerechneten Runden. Eingaben stets über den Sitzindex zuordnen.
+- Im Tischmodus müssen Karten und Aktionen je Runde unterschiedliche React-Keys haben. Eine parallele Handyeingabe darf beim Bestätigen einer offenen Schnellwertung nicht verloren gehen. Escape schließt nur den obersten Dialog.
 - `Table` bleibt beim Nachlesen der Regeln montiert. Der Partiewechsel beendet die Freigabe über den React-Key. Keine Einladungslinks, QR-Codes oder Schlüssel in Logs, Sicherungen oder Screenshots im Repository. Nur nach Push-Zustimmung darf die Handyansicht den Platz samt Einladung zeitlich begrenzt über `localStorage` wiederherstellen. Das lokale Archiv bleibt unberührt.
 - Nach 1,2 Sekunden nur fehlende und nicht sichtbar bestätigte Einträge mit aktivem Push-Abo anfordern. Annahme durch den Push-Dienst und Live-Bestätigung getrennt anzeigen. Die Vite-Vorschau hat keine API, die Tests simulieren deren Antworten.
 - Änderungen am Protokoll einschließlich Korrekturen und Rücknahme erneuern alle Sitzversionen. Eigene Entwürfe müssen andere Sitze unberührt lassen. `flushSync` übernimmt jeden Handyeintrag vor der nächsten Nachricht. Ältere Verbindungen ohne Eingabeunterstützung bleiben schreibgeschützt.

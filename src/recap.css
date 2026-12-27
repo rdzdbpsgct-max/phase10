@@ -1,0 +1,92 @@
+dialog:has(.game-recap) {
+  width: min(660px, calc(100% - 28px));
+}
+.game-recap {
+  --names-width: clamp(94px, 30%, 164px);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+.recap-lead {
+  display: flex;
+  gap: 12px;
+  padding: 15px;
+  color: var(--gold);
+  background: var(--selected);
+  border-radius: 14px;
+}
+.recap-lead strong { font-size: 19px; }
+.recap-lead small { margin-top: 4px; color: var(--text); }
+.recap-race { margin-block: 21px 17px; }
+.recap-race figcaption { margin-bottom: 5px; font-size: 17px; font-weight: 650; }
+.recap-chart {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--names-width);
+  max-height: 384px;
+  overflow: auto;
+  align-items: start;
+}
+.recap-chart [data-color="0"] { --track: #ff7379; }
+.recap-chart [data-color="1"] { --track: #67b5ff; }
+.recap-chart [data-color="2"] { --track: #48dfab; }
+.recap-chart [data-color="3"] { --track: #ffd149; }
+.recap-chart [data-color="4"] { --track: #be9bff; }
+.recap-chart [data-color="5"] { --track: #ff88c4; }
+.recap-chart [data-color="6"] { --track: #52dce7; }
+.recap-chart [data-color="7"] { --track: #ffa066; }
+.light .recap-chart [data-color="0"] { --track: #d82c43; }
+.light .recap-chart [data-color="1"] { --track: #2161cf; }
+.light .recap-chart [data-color="2"] { --track: #007957; }
+.light .recap-chart [data-color="3"] { --track: #976100; }
+.light .recap-chart [data-color="4"] { --track: #7744d8; }
+.light .recap-chart [data-color="5"] { --track: #bb287a; }
+.light .recap-chart [data-color="6"] { --track: #007486; }
+.light .recap-chart [data-color="7"] { --track: #b44b12; }
+.recap-chart text { fill: var(--muted); font-size: 14px; }
+.recap-chart g { transition: opacity .16s; }
+.recap-names { display: grid; grid-template-columns: minmax(0, 1fr); }
+.recap-names button {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  width: 100%;
+  height: 44px;
+  margin-block: 2px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 550;
+  outline-offset: -2px;
+}
+.recap-names b { color: var(--track); margin-left: 6px; }
+.recap-names span:first-of-type {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.recap-names button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--track) 15%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--track);
+}
+@media (hover: hover) {
+  .recap-names button:hover { background-color: var(--field); }
+}
+.recap-axis {
+  height: 24px;
+  position: relative;
+  color: var(--muted);
+  font-size: 13px;
+}
+.recap-axis span { position: absolute; transform: translateX(-50%); }
+.recap-axis .recap-tie { right: 0; transform: none; }
+.recap-race small strong { color: var(--text); }
+.recap-highlights li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-block: 12px;
+  font-size: 15px;
+}
+.recap-highlights li:last-child { padding-bottom: 0; }
+.recap-highlights svg { color: var(--blue); width: 21px; }
+.recap-highlights .lucide-flame { color: var(--gold); }
+.recap-highlights .lucide-layers { color: var(--good); }

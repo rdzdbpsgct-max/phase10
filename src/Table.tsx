@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import {
   Award,
+  ChartSpline,
   ArrowDown,
   Calculator,
   Check,
@@ -21,9 +22,12 @@ import {
 import { evaluate, roundIssues, type Board, type Round, type RoundIssue } from './game'
 import { emptyDraft, modeOf, type Draft, type Match } from './store'
 import { Avatar } from './art'
-import { Counter, Example, phases } from './Rules'
+import { Counter, PhaseGuide, phases } from './Rules'
 import { Modal } from './ui'
 import { useSharing } from './Live'
+import { liveScore } from './liveScore'
+import { RoundBar } from './TableMode'
+import { GameRecap } from './GameRecap'
 import { SeatPush, type HostPhones } from './SeatPush'
 
 type Actions = { game: Match; save: (match: Match) => void }
@@ -295,10 +299,7 @@ function Fields({ game, board, draft, change, issues, inspect, phones, progress 
         </div>
       )}
       {example !== null && (
-        <Modal title={'Phase ' + example} close={() => setExample(null)}>
-          <p className="muted mb-4">{phases[example - 1].title}</p>
-          <Example phase={example} />
-        </Modal>
+        <PhaseGuide phase={example} target={game.rules.target} close={() => setExample(null)} />
       )}
       {counter !== null && (
         <Counter
@@ -361,7 +362,7 @@ function Edit({ game, save, index, close }: Actions & { index: number; close: ()
   )
 }
 
-function Timeline({ game, save }: Actions) {
+function Timeline({ game, save, recap }: Actions & { recap?: () => void }) {
   const [index, setIndex] = useState<number | null>(null)
   const [warn, setWarn] = useState(false)
   const rounds = game.rounds
@@ -383,6 +384,11 @@ function Timeline({ game, save }: Actions) {
           Rückgängig
         </button>
       </div>
+      {recap && (
+        <button className="recap-link" onClick={recap}>
+          <ChartSpline size={22} /> Partierückblick <ChevronRight size={19} />
+        </button>
+      )}
       {rounds
         .map((round, i) => {
           const winner = round.findIndex((r) => r.done && !r.points)
@@ -458,9 +464,12 @@ export default function Table({
   const { winner, tiebreak } = board
   const entry = useRoundEntry(board, game.draft)
   const [detail, setDetail] = useState<number | null>(null)
+  const [recap, setRecap] = useState(false)
+  const [celebrate, setCelebrate] = useState(false)
   const finish = useRef<HTMLButtonElement>(null)
   if (!visible) return null
   const { rounds, rules } = game
+  const last = rounds.at(-1)?.findIndex((r) => r.done && r.points === 0)
   function showAction() {
     finish.current?.focus({ preventScroll: true })
     finish.current?.scrollIntoView({ block: 'center' })
@@ -468,6 +477,7 @@ export default function Table({
   function commit() {
     const round = entry.validate()
     if (!round) return
+    setCelebrate(true)
     save({ ...game, rounds: [...rounds, round], draft: emptyDraft(game.players) })
     window.scrollTo(0, 0)
   }
@@ -495,6 +505,29 @@ export default function Table({
               {action}
             </div>
           </div>
+          <RoundBar
+            score={liveScore(game, board)}
+            host={{
+              ready: entry.ready,
+              draft: game.draft,
+              unresolved: entry.unresolved,
+              lastWinner: last === undefined ? undefined : game.players[last],
+              requests: share.requests,
+              commit,
+              change: (seat, field) =>
+                save({
+                  ...game,
+                  draft: game.draft.map((d, i) =>
+                    i === seat
+                      ? {
+                          score: String(field.score ?? ''),
+                          done: field.score === 0 ? d.done : field.done,
+                        }
+                      : d,
+                  ),
+                }),
+            }}
+          />
           {share.requests}
           {tiebreak && (
             <p className="panel mb-4">
@@ -537,7 +570,22 @@ export default function Table({
         </>
       ) : (
         <>
-          <div className="winner">
+          <div className={celebrate ? 'winner celebrate' : 'winner'}>
+            {celebrate && (
+              <div className="victory-sparks" aria-hidden="true">
+                {Array.from({ length: 28 }, (_, i) => (
+                  <i
+                    className={'c' + (i % 4)}
+                    key={i}
+                    style={{
+                      left: ((i * 37) % 98) + '%',
+                      animationDelay: (i % 7) * 90 + 'ms',
+                      animationDuration: 1.25 + (i % 5) * 0.13 + 's',
+                    }}
+                  />
+                ))}
+              </div>
+            )}
             <Trophy size={56} strokeWidth={2} />
             <h1>{game.players[winner]} gewinnt!</h1>
             <p>
@@ -547,6 +595,9 @@ export default function Table({
             <div className="flex flex-wrap gap-3 justify-center mt-6">
               {share.controls}
               {action}
+              <button className="secondary" onClick={() => setRecap(true)}>
+                <ChartSpline size={19} /> Partierückblick
+              </button>
               <button className="primary" onClick={replay}>
                 <RotateCcw size={19} />
                 Revanche
@@ -586,11 +637,18 @@ export default function Table({
       {rounds.length > 0 && (
         <Timeline
           game={game}
+          recap={winner === null ? () => setRecap(true) : undefined}
           save={(next) => {
             entry.reset()
+            setCelebrate(false)
             save(next)
           }}
         />
+      )}
+      {recap && rounds.length > 0 && (
+        <Modal title="Partierückblick" close={() => setRecap(false)}>
+          <GameRecap game={game} />
+        </Modal>
       )}
       {detail !== null && (
         <PlayerDetails seat={detail} board={board} game={game} save={save} close={() => setDetail(null)} />

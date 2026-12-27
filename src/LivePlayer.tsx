@@ -8,12 +8,13 @@ import {
   CircleCheck,
   Send,
   Smartphone,
+  Trophy,
   UserRoundPlus,
   X,
 } from 'lucide-react'
 import { Avatar } from './art'
 import { IPhonePushHelp } from './JoinLink'
-import { Counter, phases } from './Rules'
+import { Counter, Example, PhaseGuide, phases } from './Rules'
 import { Modal } from './ui'
 import { entryError } from './liveEntry'
 import type { LiveRow, LiveScore } from './liveScore'
@@ -163,6 +164,7 @@ function EntryForm({
   const [points, setPoints] = useState(String(row.score ?? ''))
   const [done, setDone] = useState(row.done && row.score !== 0)
   const [counter, setCounter] = useState(false)
+  const [guide, setGuide] = useState(false)
   const [attempted, setAttempted] = useState(false)
   const [sent, setSent] = useState(false)
   const [offline, setOffline] = useState(false)
@@ -207,6 +209,27 @@ function EntryForm({
           Nur zuschauen
         </button>
       </div>
+      <div className="my-goal">
+        <button
+          className="goal-example"
+          aria-label={'Phase ' + phase + ' erklären'}
+          onClick={() => setGuide(true)}
+        >
+          <Example phase={phase} />
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="text-btn"
+          aria-label="Hand leer, 0 Punkte"
+          disabled={pending}
+          aria-pressed={points === '0'}
+          onClick={() => edit(points === '0' ? '' : '0')}
+        >
+          <Trophy size={17} /> Hand leer
+        </button>
+      </div>
+      {guide && <PhaseGuide phase={phase} target={score.rules.target} close={() => setGuide(false)} />}
       <div className="my-inputs">
         <div>
           <small>Restpunkte</small>

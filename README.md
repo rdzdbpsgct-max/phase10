@@ -4,9 +4,25 @@
 
 Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Küchentisch. Der Spielleiter führt die Partie auf dem Handy, Tablet oder Computer. Die anderen können ihre eigenen Werte per QR-Code eintragen oder live zuschauen.
 
-![Startseite mit Spielerliste und Spielmodi](docs/start.png)
+![Tischmodus mit vier Plätzen und Kartenbeispielen](docs/tischmodus.png)
 
-[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Abschlussbereite Runde](docs/rundenabschluss.png) · [Live-Ansicht](docs/live.png) · [Eigener Eintrag](docs/mitspielen.png)
+[Spiel starten](docs/start.png) · [Tischmodus auf dem Handy](docs/tischmodus-mobil.png) · [Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Live-Ansicht](docs/live.png) · [Eigener Eintrag](docs/mitspielen.png)
+
+## Ein Gerät in der Tischmitte
+
+Tragt euch in Sitzreihenfolge im Uhrzeigersinn ein. Über das Kartensymbol wählt ihr den ersten Geber aus. **Geber auslosen** wählt einen Platz zufällig und lässt die Sitzordnung unverändert. Auf dem Handy steht **Spiel starten** direkt unter der Spielerliste.
+
+Öffnet nach dem Start den **Tischmodus**. Oben steht, wer gibt und wer beginnt. Tippt auf die Karten unter einer Phase, um die Kombination nachzulesen. Die Beispiele zeigen eine mögliche Lösung. Unter **Ausgelegt** könnt ihr die Phase schon während der Runde abhaken.
+
+Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus wach. Wenn der Browser eine lokale deutsche Stimme anbietet, liest die Lautsprechertaste das letzte Rundenergebnis am Spieltisch und die nächste Kartenverteilung vor. Jede Ansage startet erst auf Knopfdruck.
+
+1. Tippt auf **Runde werten**, sobald eine Hand leer ist. Wählt den Rundensieger. Die App setzt die Null und den Haken und geht die übrigen Plätze im Uhrzeigersinn durch. Schon erfasste Werte werden übersprungen.
+2. Wählt einen Punktwert, gebt die Zahl direkt ein oder tippt auf **Karten zählen**. Im [Restkartenrechner](docs/restkarten.png) zählt jeder Tipp auf einen Stapel eine Karte. Eine einzelne Karte könnt ihr unten wieder entfernen. Prüft den Haken für die Phase und bestätigt den Eintrag.
+3. Über die Wertung am jeweiligen Platz könnt ihr einen einzelnen Eintrag ändern. Wenn ein Handy diesen Platz gerade aktualisiert hat, bleibt der neue Eintrag erhalten. Erst die Spielleitung bestätigt **Runde abschließen**. Der Tischmodus bleibt für die nächste Runde offen.
+
+Die Übersicht per QR-Code bietet ebenfalls den Tischmodus. Über **Mein Eintrag** kehren Mitspieler zur eigenen Eingabe zurück. **Hand leer** setzt die Null und den Haken. **Eintrag senden** übermittelt beides.
+
+Der [Partierückblick](docs/rueckblick.png) steht nach der ersten gewerteten Runde im Rundenverlauf und am Ende neben der Revanche bereit. Tippt auf einen Namen, um den Weg durch die Rangliste zu verfolgen. Die Übersicht übernimmt Korrekturen und Rücknahmen aus dem Protokoll.
 
 ## Am Spieltisch
 
