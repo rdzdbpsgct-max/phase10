@@ -1,6 +1,7 @@
 import type { DataConnection, Peer } from 'peerjs'
 import { isLiveScore, type LiveScore } from './liveScore'
 import type { PlayerEntry } from './liveEntry'
+import { clearNotice, forgetPush, pushSeat, type PushPass } from './pushPhone'
 import {
   LiveSeats,
   isPlayerAccess,
@@ -19,7 +20,15 @@ export type HostState = {
   seats: Assignment[]
   reminders: ReminderStatus[]
 }
-export type WatchState = 'connecting' | 'live' | 'interrupted' | 'unavailable' | 'ended' | 'denied' | 'full'
+export type WatchState =
+  | 'connecting'
+  | 'live'
+  | 'interrupted'
+  | 'unavailable'
+  | 'ended'
+  | 'moved'
+  | 'denied'
+  | 'full'
 const label = 'phase10-spectator-v1'
 const randomId = () => 'P10-' + randomHex()
 const randomHex = () =>
@@ -51,7 +60,7 @@ function send(channel: DataConnection, message: string) {
   }
 }
 
-function finish(channel: DataConnection, reason: 'denied' | 'ended' | 'full') {
+function finish(channel: DataConnection, reason: 'denied' | 'ended' | 'moved' | 'full') {
   send(channel, reason)
   // Die letzte Nachricht vor dem Abbau des RTC-Kanals ausliefern.
   setTimeout(() => channel.close(), 200)
@@ -65,13 +74,14 @@ type Guest = {
   error?: string
 }
 
-// Pro Tab und Freigabe. Die Kennung steht weder im Link noch im Spielarchiv.
-function deviceId(host: string) {
+// Nur bei aktiviertem Push darf derselbe Platz in einem neuen Tab wiederkehren.
+function deviceId(host: string, hash: string) {
   const key = 'phase10-device-' + host
-  const fresh = randomHex()
+  const saved = pushSeat(hash)
+  const fresh = saved?.device ?? randomHex()
   try {
     const previous = sessionStorage.getItem(key)
-    if (previous && /^[a-f0-9]{32}$/.test(previous)) return previous
+    if (!saved && previous && /^[a-f0-9]{32}$/.test(previous)) return previous
     sessionStorage.setItem(key, fresh)
   } catch {
     /* Ohne Sitzungsspeicher reicht die Kennung bis zum Neuladen. */
@@ -120,6 +130,15 @@ export function startSharing(
     for (const [c, guest] of guests) push(c, guest)
   }
   function handle(c: DataConnection, guest: Guest, data: string) {
+    if (guest.device && data.startsWith('push:') && data.length <= 4400) {
+      try {
+        if (seats.configurePush(guest.device, JSON.parse(data.slice(5)))) notify()
+      } catch {
+        // Ein unlesbares Abo darf die Partie nicht beeinflussen.
+      }
+      push(c, guest)
+      return
+    }
     if (guest.device && /^received:[1-9]\d{0,15}$/.test(data)) {
       if (seats.acknowledge(guest.device, Number(data.slice(9)))) notify()
       return
@@ -198,7 +217,7 @@ export function startSharing(
           for (const [previous, other] of guests) {
             if (other.device === device) {
               guests.delete(previous)
-              finish(previous, 'ended')
+              finish(previous, seats.access(device).pushId ? 'moved' : 'ended')
             }
           }
         }
@@ -291,6 +310,32 @@ export function startSharing(
       for (const [c, guest] of guests) {
         if (guest.device && seats.access(guest.device).reminder) push(c, guest)
       }
+      // Das offene Handy quittiert direkt. Geschlossene oder im Hintergrund
+      // angehaltene Geräte erhalten danach die Systembenachrichtigung.
+      for (const job of seats.pushJobs()) {
+        window.setTimeout(async () => {
+          if (stopped) return
+          const ticket = job.start()
+          if (!ticket) return
+          notify()
+          let result = 0
+          try {
+            const response = await fetch('/api/push', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'remind', ticket }),
+              signal: AbortSignal.timeout(14000),
+            })
+            result = response.ok ? ((await response.json()).ok === true ? 200 : 0) : response.status
+          } catch {
+            // Die Live-Erinnerung bleibt auch bei ausgefallenem Push-Dienst erhalten.
+          }
+          if (!stopped && job.finish(result)) {
+            if (result === 410) broadcast()
+            notify()
+          }
+        }, 1200)
+      }
       notify()
     },
     decide(id: number, allow: boolean) {
@@ -327,7 +372,15 @@ export function watch(
   report: (status: WatchState, score?: LiveScore, access?: PlayerAccess) => void,
 ) {
   const { host, secret } = invitation
-  const device = deviceId(host)
+  const hash = '#live=' + host + '.' + secret
+  const device = deviceId(host, hash)
+  let lastPushId = pushSeat(hash)?.id
+  let seat: number | undefined
+  let visibleAck: (() => void) | undefined
+  const onVisible = () => {
+    if (!document.hidden) visibleAck?.()
+  }
+  document.addEventListener('visibilitychange', onVisible)
   let channel: DataConnection | undefined
   let stopped = false
   let peer: Peer | undefined
@@ -335,6 +388,8 @@ export function watch(
   let retry: number | undefined
   let attempts = 0
   function disconnect() {
+    visibleAck = undefined
+    seat = undefined
     const current = peer
     peer = undefined
     channel = undefined
@@ -344,10 +399,12 @@ export function watch(
   }
   function stop() {
     stopped = true
+    document.removeEventListener('visibilitychange', onVisible)
     disconnect()
   }
   function end(status: WatchState) {
     if (stopped) return
+    if (status === 'ended' || status === 'denied') forgetPush(hash, device)
     stop()
     report(status)
   }
@@ -398,7 +455,7 @@ export function watch(
         let lastReminder: number | undefined
         c.on('data', async (data) => {
           if (current !== peer || typeof data !== 'string') return
-          if (data === 'ended' || data === 'full' || data === 'denied') return end(data)
+          if (data === 'ended' || data === 'full' || data === 'denied' || data === 'moved') return end(data)
           if (data === 'ping' && connected) {
             expectTraffic(35000)
             send(c, 'pong')
@@ -429,12 +486,29 @@ export function watch(
                 attempts = 0
                 connected = true
                 channel = c
+                const access = value.access
+                seat = access.assignment?.approved ? access.assignment.id : undefined
+                // Auch nach länger geschlossener App ein vom Anbieter als
+                // ungültig gemeldetes Abo vor erneuter Anmeldung entfernen.
+                if (!seat || value.score.winner !== null || (lastPushId && !access.pushId))
+                  forgetPush(hash, device)
+                lastPushId = access.pushId ?? undefined
                 expectTraffic(35000)
                 report('live', value.score, value.access)
-                const id = value.access.reminder
+                const id = access.reminder
+                visibleAck = undefined
+                if (access.pushId && id === undefined && lastReminder !== undefined)
+                  clearNotice(access.pushId)
                 if (id !== undefined && id !== lastReminder) {
-                  lastReminder = id
-                  send(c, 'received:' + id)
+                  const ack = () => {
+                    if (current !== peer) return
+                    lastReminder = id
+                    visibleAck = undefined
+                    send(c, 'received:' + id)
+                    if (access.pushId) clearNotice(access.pushId)
+                  }
+                  if (access.pushId && document.hidden) visibleAck = ack
+                  else ack()
                 }
                 return
               }
@@ -463,6 +537,13 @@ export function watch(
   else void connect()
   return {
     stop,
+    hash,
+    device,
+    setPush(assignment: number, pass: PushPass | null) {
+      if (stopped || !channel?.open || assignment !== seat) return false
+      send(channel, 'push:' + JSON.stringify(pass))
+      return true
+    },
     submit(request: PlayerRequest) {
       if (stopped || !channel?.open) return false
       send(channel, 'player:' + JSON.stringify(request))

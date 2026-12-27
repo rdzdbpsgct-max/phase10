@@ -26,6 +26,7 @@ import { Avatar, Brand } from './art'
 import { Example, phases } from './Rules'
 import { Modal } from './ui'
 import { PlayerPanel } from './LivePlayer'
+import { PhonePush } from './PhonePush'
 import type { PlayerRequest, PlayerAccess, Assignment } from './liveSeats'
 import { modeOf, type Match } from './store'
 import { liveScore, type LiveScore } from './liveScore'
@@ -58,6 +59,10 @@ function RemindPlayers({
   const sent = targets.some((t) => t.id !== null)
   const received = targets.filter((t) => t.received).length
   const reached = received === targets.length
+  const pushed = targets.filter((t) => t.push === 'sent' && !t.received).length
+  const pending = targets.some((t) => t.push === 'pending' && !t.received)
+  const failed = targets.filter((t) => t.push === 'failed' && !t.received).length
+  const ready = targets.filter((t) => t.push === 'ready').length
   const names = targets.map((t) => players[t.seat]).join(', ')
   return (
     <div className="remind-players">
@@ -66,12 +71,32 @@ function RemindPlayers({
         <small aria-live="polite" className={reached ? 'confirmed' : ''}>
           {sent ? (
             <>
-              {received} von {targets.length} {targets.length === 1 ? 'Handy' : 'Handys'} erreicht
+              {received === 0 && pushed > 0
+                ? 'Live-Bestätigung steht aus'
+                : `${received} von ${targets.length} ${targets.length === 1 ? 'Handy' : 'Handys'} erreicht`}
             </>
           ) : (
             'Punkte per Handy anfordern'
           )}
         </small>
+        <div aria-live="polite">
+          {!sent && ready > 0 && (
+            <small>
+              Push aktiv bei {ready} von {targets.length}
+            </small>
+          )}
+          {pending && <small>Push wird versendet …</small>}
+          {pushed > 0 && (
+            <small>
+              {pushed} {pushed === 1 ? 'Push' : 'Push-Nachrichten'} versendet
+            </small>
+          )}
+          {failed > 0 && (
+            <small className="push-failed">
+              Push fehlgeschlagen bei {failed} von {targets.length}
+            </small>
+          )}
+        </div>
       </div>
       <button
         className="secondary"
@@ -379,6 +404,7 @@ const messages: Record<Exclude<WatchState, 'live'>, [string, string]> = {
   connecting: ['Verbindung zum Spieltisch', 'Der aktuelle Spielstand wird geladen.'],
   interrupted: ['Verbindung unterbrochen', 'Wir verbinden dich erneut. Der letzte Stand kann veraltet sein.'],
   ended: ['Freigabe beendet', 'Für die nächste Partie brauchst du einen neuen QR-Code.'],
+  moved: ['Platz in anderem Fenster geöffnet', 'Du kannst dort weiterspielen.'],
   denied: ['Ungültiger Link', 'Scanne den aktuellen QR-Code am Spieltisch.'],
   full: ['Alle Zuschauerplätze belegt', 'Versuche es erneut, sobald jemand die Live-Ansicht verlassen hat.'],
   unavailable: [
@@ -391,10 +417,12 @@ function SharedBoard({
   score,
   access,
   submit,
+  viewer,
 }: {
   score: LiveScore
   access?: PlayerAccess
   submit: (request: PlayerRequest) => boolean
+  viewer?: ReturnType<typeof watch>
 }) {
   const me = access?.assignment?.approved ? access.assignment.seat : null
   const [example, setExample] = useState<number | null>(null)
@@ -414,6 +442,14 @@ function SharedBoard({
         </div>
       </div>
       {access && !winnerName && <PlayerPanel score={score} access={access} submit={submit} />}
+      {viewer && access?.assignment?.approved && access.pushId !== undefined && !winnerName && (
+        <PhonePush
+          key={access.assignment.id}
+          viewer={viewer}
+          assignment={access.assignment.id}
+          pushId={access.pushId}
+        />
+      )}
       <section className="panel watch-panel">
         <div className="section-title">
           <h2>
@@ -510,7 +546,7 @@ export function Spectator({ hash }: { hash: string }) {
   const [status, setStatus] = useState<WatchState>('connecting')
   const [score, setScore] = useState<LiveScore | null>(null)
   const [access, setAccess] = useState<PlayerAccess>()
-  const connection = useRef<ReturnType<typeof watch> | null>(null)
+  const [viewer, setViewer] = useState<ReturnType<typeof watch>>()
   useEffect(() => {
     const invite = parseInvitation(hash)
     if (!invite) {
@@ -522,13 +558,10 @@ export function Spectator({ hash }: { hash: string }) {
       setAccess(permissions)
       setStatus(state)
       if (update) setScore(update)
-      if (state === 'denied' || state === 'ended' || state === 'full') setScore(null)
+      if (state === 'denied' || state === 'ended' || state === 'full' || state === 'moved') setScore(null)
     })
-    connection.current = viewer
-    return () => {
-      viewer.stop()
-      connection.current = null
-    }
+    setViewer(viewer)
+    return () => viewer.stop()
   }, [hash, attempt])
   const active = status === 'live'
   const waiting = status === 'connecting' || status === 'interrupted'
@@ -577,8 +610,9 @@ export function Spectator({ hash }: { hash: string }) {
         {score && (
           <SharedBoard
             score={score}
+            viewer={viewer}
             access={active ? access : undefined}
-            submit={(request) => connection.current?.submit(request) ?? false}
+            submit={(request) => viewer?.submit(request) ?? false}
           />
         )}
         <a className="leave-watch" href={location.pathname}>

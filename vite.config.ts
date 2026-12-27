@@ -12,6 +12,8 @@ export default defineConfig({
       injectRegister: 'script-defer',
       registerType: 'prompt',
       workbox: {
+        importScripts: ['/push-worker.js'],
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{html,js,css,woff2,svg,png,webmanifest,txt}'],
         cleanupOutdatedCaches: true,
       },
@@ -20,6 +22,7 @@ export default defineConfig({
         short_name: 'Phase 10 Super Punkte Rechner',
         description: 'Phasen, Punkte und Spielstände für eure Kartenrunde.',
         lang: 'de',
+        id: '/',
         start_url: '/',
         display: 'standalone',
         background_color: '#0d1327',

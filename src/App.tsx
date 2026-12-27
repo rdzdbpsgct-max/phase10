@@ -18,6 +18,7 @@ import {
 import { evaluate } from './game'
 import { asSetup, decode, download, fresh, key, load, modeOf, start, type Data, type Match } from './store'
 import { Brand } from './art'
+import { JoinLink } from './JoinLink'
 import NewGame from './Setup'
 import Handbook from './Rules'
 import Table from './Table'
@@ -232,6 +233,7 @@ function Preferences({
               </button>
             </div>
           </div>
+          {data.current !== null && <JoinLink current />}
           <h3 className="mt-5">Spielstände sichern</h3>
           <p className="muted mt-2 mb-4">
             Deine Partien liegen nur in diesem Browser. Sichere sie vor einem Gerätewechsel oder dem Löschen
@@ -402,6 +404,7 @@ export default function App() {
             gehalten. <button onClick={() => download(data)}>Jetzt sichern</button>
           </p>
         )}
+        {!game && page === 'table' && <JoinLink />}
         {game ? (
           <Table
             visible={page === 'table'}

@@ -433,3 +433,206 @@ test('Ungültige Einladungen bleiben ohne Spielstand, die Freigabe endet erst be
     await guest.close()
   }
 })
+
+// Der Service Worker und die RTC-Verbindung laufen wie im Produktionsbuild.
+// Nur Browser-Push und die beiden HTTP-Aufrufe werden lokal ersetzt.
+async function preparePush(page: Page, guest: BrowserContext, ...others: BrowserContext[]) {
+  const { createECDH, randomBytes } = await import('node:crypto')
+  const testPublicKey = () => createECDH('prime256v1').generateKeys().toString('base64url')
+  const publicKey = testPublicKey()
+  const subscription = {
+    endpoint: 'https://fcm.googleapis.com/fcm/send/' + 'test'.repeat(32),
+    keys: { auth: randomBytes(16).toString('base64url'), p256dh: testPublicKey() },
+  }
+  const ticket = 'abc'.repeat(65)
+  const registered: { id: string }[] = []
+  const sent: unknown[] = []
+  await page.context().route('**/api/push', async (route) => {
+    const body = route.request().postDataJSON()
+    if (body.action !== 'remind') return route.fulfill({ status: 400, json: { ok: false } })
+    sent.push(body)
+    return route.fulfill({ json: { ok: true } })
+  })
+  // WebKit reicht Anfragen aus dem zweiten, bereits vom Service Worker
+  // kontrollierten Fenster nicht an Playwrights Netzwerk-Routen weiter.
+  await guest.exposeFunction('registerTestPhone', (body: { id: string }) => {
+    registered.push(body)
+    return { ticket, expires: Date.now() + 12 * 60 * 60 * 1000 }
+  })
+  await guest.addInitScript(
+    ({ publicKey, subscription }) => {
+      // Playwrights WebKit hat keinen systemweiten Push-Dienst. Simuliere wie
+      // in Chromium die Browser-Schnittstelle im installierten App-Fenster.
+      Object.defineProperty(navigator, 'standalone', { value: true })
+      const request = window.fetch
+      window.fetch = async (input, options) => {
+        if (input !== '/api/push') return request(input, options)
+        if (!options?.method || options.method === 'GET') return Response.json({ publicKey })
+        const body = JSON.parse(String(options.body))
+        if (body.action !== 'register') return Response.json({ ok: false }, { status: 400 })
+        const phone = window as unknown as { registerTestPhone: (data: unknown) => Promise<unknown> }
+        return Response.json(await phone.registerTestPhone(body))
+      }
+      if (!('Notification' in window)) Object.defineProperty(window, 'Notification', { value: {} })
+      if (!('PushManager' in window)) Object.defineProperty(window, 'PushManager', { value: {} })
+      const active = 'test-push-active'
+      let granted = !!localStorage.getItem(active)
+      function decode(text: string) {
+        const data = atob(text.replace(/-/g, '+').replace(/_/g, '/'))
+        return Uint8Array.from(data, (char) => char.charCodeAt(0)).buffer
+      }
+      Object.defineProperties(Notification, {
+        permission: { get: () => (granted ? 'granted' : 'default') },
+        requestPermission: {
+          value: async () => {
+            granted = true
+            return 'granted'
+          },
+        },
+      })
+      const sub = {
+        endpoint: subscription.endpoint,
+        expirationTime: null,
+        options: { userVisibleOnly: true, applicationServerKey: decode(publicKey) },
+        getKey: (name: 'p256dh' | 'auth') => decode(subscription.keys[name]),
+        toJSON: () => subscription,
+        unsubscribe: async () => {
+          localStorage.removeItem(active)
+          return true
+        },
+      }
+      Object.defineProperty(ServiceWorkerRegistration.prototype, 'pushManager', {
+        get: () => ({
+          permissionState: async () => (granted ? 'granted' : 'prompt'),
+          getSubscription: async () => (localStorage.getItem(active) ? sub : null),
+          subscribe: async () => {
+            localStorage.setItem(active, '1')
+            return sub
+          },
+        }),
+      })
+    },
+    { publicKey, subscription },
+  )
+
+  await page.clock.install()
+  const { button, url } = await openShare(page, guest, ...others)
+  const { phone } = await requestSeat(guest, url, 2)
+  await button('Spieler 2 zulassen').click()
+  await phone.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  const enable = phone.getByRole('button', { name: 'Push aktivieren', exact: true })
+  const disable = phone.getByRole('button', { name: 'Push ausschalten', exact: true })
+  await enable.click()
+  await expect(disable).toBeVisible()
+  expect(registered).toEqual([
+    { action: 'register', subscription, id: expect.stringMatching(/^[a-f0-9]{32}$/) },
+  ])
+  const resume = url.origin + '/#push=' + registered[0].id
+  return { button, url, phone, enable, disable, ticket, sent, resume }
+}
+
+test.describe('Push-Erinnerungen', () => {
+  test('Live-Empfang spart Push, ein geschlossenes Handy erhält genau einen Push und behält seinen Sitz', async ({
+    browser,
+    page,
+  }) => {
+    const guest = await browser.newContext()
+    try {
+      const { button, phone, sent, ticket, resume } = await preparePush(page, guest)
+      await phone.bringToFront()
+      await button('Alle erinnern').click()
+      await expect(page.getByText('1 von 1 Handy erreicht')).toBeVisible()
+      await page.clock.fastForward(5100)
+      expect(sent).toEqual([])
+
+      await phone.close()
+      await button('Alle erinnern').click()
+      await expect(page.getByText('1 Push versendet')).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByText('1 von 1 Handy erreicht')).toBeHidden()
+      expect(sent).toEqual([{ action: 'remind', ticket }])
+
+      // Neuer Tab ohne Sitzungsspeicher, wie beim Antippen einer Systembenachrichtigung.
+      const reopened = await guest.newPage()
+      await reopened.goto(resume)
+      await expect(score(reopened, 2)).toBeEditable({ timeout: 15_000 })
+      await expect(button('Spieler 2 zulassen')).toHaveCount(0)
+      await score(reopened, 2).fill('25')
+      await reopened.getByRole('button', { name: 'Eintrag senden' }).click()
+      await expect(score(page, 2)).toHaveValue('25')
+      await expectNoArchive(reopened)
+      expect(sent).toHaveLength(1)
+    } finally {
+      await guest.close()
+    }
+  })
+
+  test('Bei null Punkten und nach Sitzentzug geht kein Push an das geschlossene Handy', async ({
+    browser,
+    page,
+  }) => {
+    const guest = await browser.newContext()
+    const other = await browser.newContext()
+    try {
+      const { button, url, phone, sent } = await preparePush(page, guest, other)
+      await phone.close()
+      const one = await requestSeat(other, url, 1)
+      await button('Spieler 1 zulassen').click()
+      await expect(one.points).toBeEditable()
+      await score(page, 2).fill('0')
+      await button('Alle erinnern').click()
+      await expect(page.getByText('1 von 1 Handy erreicht')).toBeVisible()
+      await page.clock.fastForward(5100)
+      expect(sent).toEqual([])
+
+      await score(page, 2).clear()
+      await button('Live teilen').click()
+      await button('Zugriff für Spieler 2 entziehen').click()
+      await button('Weiterspielen').click()
+      await button('Alle erinnern').click()
+      await page.clock.fastForward(5100)
+      await expect(page.getByText('1 von 1 Handy erreicht')).toBeVisible()
+      expect(sent).toEqual([])
+    } finally {
+      await Promise.all([guest.close(), other.close()])
+    }
+  })
+
+  test('Push ausschalten entfernt das Abo und unterbindet spätere Sendungen', async ({ browser, page }) => {
+    const guest = await browser.newContext()
+    try {
+      const { button, phone, sent, enable, disable } = await preparePush(page, guest)
+      await disable.click()
+      await expect(enable).toBeVisible()
+      await expect.poll(() => phone.evaluate(() => localStorage.getItem('test-push-active'))).toBeNull()
+      await phone.close()
+      await button('Alle erinnern').click()
+      await page.clock.fastForward(5100)
+      await expect(button('Alle erinnern')).toBeEnabled()
+      expect(sent).toEqual([])
+    } finally {
+      await guest.close()
+    }
+  })
+
+  test('Ersetzt ein ungültiges Abo beim erneuten Aktivieren', async ({ browser, page }) => {
+    const guest = await browser.newContext()
+    try {
+      const { button, phone, url } = await preparePush(page, guest)
+      await phone.close()
+      await page.route('**/api/push', (route) => route.fulfill({ status: 410, json: { ok: false } }))
+      await button('Alle erinnern').click()
+      await expect(page.getByText('Push fehlgeschlagen bei 1 von 1')).toBeVisible({ timeout: 10000 })
+      const reopened = await guest.newPage()
+      await reopened.goto(url.href)
+      const enable = reopened.getByRole('button', { name: 'Push aktivieren', exact: true })
+      await expect(enable).toBeVisible({ timeout: 15_000 })
+      await expect.poll(() => reopened.evaluate(() => localStorage.getItem('test-push-active'))).toBeNull()
+      await enable.click()
+      await expect(reopened.getByRole('button', { name: 'Push ausschalten' })).toBeVisible()
+    } finally {
+      await guest.close()
+    }
+  })
+})

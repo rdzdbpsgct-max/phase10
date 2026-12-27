@@ -1,12 +1,15 @@
 import { entryError, type PlayerEntry } from './liveEntry'
 import type { LiveScore } from './liveScore'
+import { isPushPass, pushIdPattern, type PushPass } from './pushPhone'
 
 // Die Gerätekennung bleibt im Transport. Nur die Vergleichsnummer ist sichtbar.
 export type Assignment = { id: number; seat: number; code: string; approved: boolean }
-export type ReminderStatus = { seat: number; id: number | null; received: boolean }
+type Delivery = 'ready' | 'pending' | 'sent' | 'failed'
+export type ReminderStatus = { seat: number; id: number | null; received: boolean; push?: Delivery }
 export type PlayerAccess = {
   assignment: Assignment | null
   reminder?: number
+  pushId?: string | null
   taken: number[]
   version: number
   saved: boolean
@@ -19,7 +22,7 @@ export type PlayerRequest =
 
 export function isPlayerAccess(value: unknown, score: LiveScore): value is PlayerAccess {
   if (!value || typeof value !== 'object') return false
-  const { assignment, taken, version, saved, error, reminder } = value as PlayerAccess
+  const { assignment, taken, version, saved, error, reminder, pushId } = value as PlayerAccess
   const validSeat = (s: number) => Number.isInteger(s) && s >= 0 && s < score.rows.length
   return (
     Array.isArray(taken) &&
@@ -27,6 +30,9 @@ export function isPlayerAccess(value: unknown, score: LiveScore): value is Playe
     Number.isSafeInteger(version) &&
     version >= 0 &&
     typeof saved === 'boolean' &&
+    (pushId === undefined ||
+      pushId === null ||
+      (typeof pushId === 'string' && pushIdPattern.test(pushId) && assignment?.approved === true)) &&
     (error === null || (typeof error === 'string' && error.length <= 200)) &&
     (reminder === undefined ||
       (Number.isSafeInteger(reminder) &&
@@ -60,12 +66,14 @@ function needsPoints(score: LiveScore, seat: number) {
 export class LiveSeats {
   private assignments = new Map<string, Assignment>()
   private versions = new Map<number, number>()
-  private reminders = new Map<string, { id: number; received: boolean }>()
+  private reminders = new Map<string, { id: number; received: boolean; push?: Delivery }>()
+  private passes = new Map<string, PushPass>()
   private sequence = 0
 
   constructor(private score: LiveScore) {}
 
   update(next: LiveScore, historyChanged: boolean) {
+    if (next.winner !== null) this.passes.clear()
     if (historyChanged || this.score.round !== next.round) this.reminders.clear()
     const previous = new Map(this.score.rows.map((row) => [row.index, row]))
     for (const row of next.rows) {
@@ -100,7 +108,8 @@ export class LiveSeats {
     for (const [device, { seat, approved }] of this.assignments) {
       if (!approved || !needsPoints(this.score, seat)) continue
       const current = this.reminders.get(device)
-      pending.push({ seat, id: current?.id ?? null, received: current?.received ?? false })
+      const push = current?.push ?? (this.pass(device) ? 'ready' : undefined)
+      pending.push({ seat, id: current?.id ?? null, received: current?.received ?? false, push })
     }
     return pending
   }
@@ -118,10 +127,49 @@ export class LiveSeats {
     current.received = true
     return true
   }
+  private pass(device: string) {
+    const pass = this.passes.get(device)
+    if (pass && pass.expires <= Date.now()) this.passes.delete(device)
+    return this.passes.get(device)
+  }
+  configurePush(device: string, value: unknown) {
+    if (!this.assignments.get(device)?.approved || this.score.winner !== null) return false
+    if (value === null) this.passes.delete(device)
+    else if (isPushPass(value)) this.passes.set(device, value)
+    else return false
+    const reminder = this.reminders.get(device)
+    if (reminder) delete reminder.push
+    return true
+  }
+  // Nach der Wartezeit müssen Sitz, Eintrag und Abo noch zur selben
+  // Erinnerung gehören. Ein Rundenwechsel macht laufende Aufträge ungültig.
+  pushJobs() {
+    return [...this.reminders].flatMap(([device, reminder]) => {
+      const pass = this.pass(device)
+      if (!pass || reminder.received || reminder.push) return []
+      const current = () => this.reminders.get(device) === reminder && this.pass(device) === pass
+      return [
+        {
+          start: () => {
+            if (!current() || reminder.received || reminder.push) return
+            reminder.push = 'pending'
+            return pass.ticket
+          },
+          finish: (status: number) => {
+            if (!current()) return false
+            reminder.push = status === 200 ? 'sent' : 'failed'
+            if (status === 410) this.passes.delete(device)
+            return true
+          },
+        },
+      ]
+    })
+  }
   access(device: string): PlayerAccess {
     const assignment = this.assignments.get(device) ?? null
     return {
       assignment,
+      pushId: this.pass(device)?.id ?? null,
       reminder: this.reminders.get(device)?.id,
       taken: this.list().map((a) => a.seat),
       version: assignment?.approved ? (this.versions.get(assignment.seat) ?? 0) : 0,
@@ -141,6 +189,7 @@ export class LiveSeats {
         this.assignments.set(device, { ...a, approved: true })
         this.versions.set(a.seat, ++this.sequence)
       } else if (!allow) {
+        this.passes.delete(device)
         this.reminders.delete(device)
         this.assignments.delete(device)
       }
@@ -154,6 +203,7 @@ export class LiveSeats {
     const request = input as PlayerRequest
     const assigned = this.assignments.get(device)
     if (request.action === 'release' && keys === 1) {
+      this.passes.delete(device)
       this.reminders.delete(device)
       this.assignments.delete(device)
       return { kind: 'changed' }

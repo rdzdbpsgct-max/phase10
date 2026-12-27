@@ -4,7 +4,7 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 
 ## Aufbau
 
-- Node 24, React, TypeScript strict, Vite, Tailwind CSS. Keine Serverkomponenten.
+- Node 24, React, TypeScript strict, Vite, Tailwind CSS. Lokaler Spielbetrieb und QR-Freigabe bleiben unabhängig von der optionalen Push-Funktion.
 - `src/game.ts` berechnet Punkte, Phasen, Ränge, Geber und Stechen ausschließlich aus dem Rundenprotokoll.
 - `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
 - `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
@@ -12,6 +12,8 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 - `src/liveSeats.ts` prüft die vom Spielleiter erteilten Sitzrechte und Versionen, `src/liveEntry.ts` die eigenen Restpunkte und den Phasenstatus. Der Host ermittelt den Sitz aus der Verbindung. Nur der Spieltisch darf Runden abschließen.
 - `src/Rules.tsx` enthält Phasenbeispiele und Rechner. `src/art.tsx` enthält die eigenen SVG-Illustrationen.
 - `vite.config.ts` enthält die PWA-Konfiguration. Die lokale Vorschau nutzt die Header aus `vercel.json`.
+- `src/JoinLink.tsx` ermöglicht den Beitritt in der installierten App. `src/PhonePush.tsx` und `src/pushPhone.ts` verwalten die Zustimmung. Workbox lädt `public/push-worker.js` für Push und Rückkehr zum eigenen Platz.
+- `api/push.ts` verschlüsselt Browser-Abos für bis zu 12 Stunden und versendet ausschließlich die feste Erinnerung. `PUSH_PUBLIC_KEY`, `PUSH_PRIVATE_KEY`, `PUSH_TICKET_KEY` nur auf dem Server konfigurieren. Keine Tickets, Schlüssel oder Push-Endpunkte protokollieren.
 
 ## Befehle
 
@@ -40,7 +42,8 @@ GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung
 ## Fallstricke
 
 - Die Sitzindizes bleiben über die Partie konstant. Der Spieltisch sortiert automatisch nach dem Rang der abgerechneten Runden. Eingaben stets über den Sitzindex zuordnen.
-- `Table` bleibt beim Nachlesen der Regeln montiert. Der Partiewechsel beendet die Freigabe über den React-Key. Keine Einladungslinks, QR-Codes oder Schlüssel in Logs, Sicherungen oder Screenshots im Repository. Die Handyansicht greift nur auf ihre zufällige Kennung in `sessionStorage` zu. Das lokale Archiv bleibt unberührt.
+- `Table` bleibt beim Nachlesen der Regeln montiert. Der Partiewechsel beendet die Freigabe über den React-Key. Keine Einladungslinks, QR-Codes oder Schlüssel in Logs, Sicherungen oder Screenshots im Repository. Nur nach Push-Zustimmung darf die Handyansicht den Platz samt Einladung zeitlich begrenzt über `localStorage` wiederherstellen. Das lokale Archiv bleibt unberührt.
+- Nach 1,2 Sekunden nur fehlende und nicht sichtbar bestätigte Einträge mit aktivem Push-Abo anfordern. Annahme durch den Push-Dienst und Live-Bestätigung getrennt anzeigen. Die Vite-Vorschau hat keine API, die Tests simulieren deren Antworten.
 - Änderungen am Protokoll einschließlich Korrekturen und Rücknahme erneuern alle Sitzversionen. Eigene Entwürfe müssen andere Sitze unberührt lassen. `flushSync` übernimmt jeden Handyeintrag vor der nächsten Nachricht. Ältere Verbindungen ohne Eingabeunterstützung bleiben schreibgeschützt.
 - `tests/live.spec.ts` ersetzt nur die Vermittlung und nutzt lokale WebRTC-Kanäle. Bei CSP-Änderungen die Vorschau neu starten. Für geräteübergreifende Tests die HTTPS-Adresse verwenden.
 - `LiveSeats` hält Erinnerungen nur für aktive, freigegebene Sitze ohne Restpunkte im Arbeitsspeicher. Erinnerungen ändern keine Sitzversion. Empfang nur für die aktuelle ID des zugehörigen Geräts bestätigen. Bei Punkteingabe, Protokollwechsel oder Freigabeentzug löschen.

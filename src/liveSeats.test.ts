@@ -45,6 +45,75 @@ function input(seats: LiveSeats, device: string, entry: PlayerEntry = points) {
   return { action: 'entry', version: seats.access(device).version, entry }
 }
 
+describe('Push für einen freigegebenen Platz', () => {
+  const pass = () => ({ id: 'a'.repeat(32), ticket: 'x'.repeat(180), expires: Date.now() + 60000 })
+  it('übergibt nur dem berechtigten Gerät die eigene Kennung und gibt nie das Ticket weiter', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    const value = pass()
+    expect(seats.configurePush('B', value)).toBe(false)
+    const id = request(seats, 'A', 1)
+    expect(seats.configurePush('A', value)).toBe(false)
+    seats.decide(id, true)
+    for (const invalid of [
+      { ...value, id: 'falsch' },
+      { ...value, ticket: 'x' },
+      { ...value, expires: 0 },
+    ])
+      expect(seats.configurePush('A', invalid)).toBe(false)
+    expect(seats.configurePush('A', value)).toBe(true)
+    expect(seats.access('A').pushId).toBe(value.id)
+    expect(seats.access('B').pushId).toBeNull()
+    expect(JSON.stringify([seats.list(), seats.access('A'), seats.reminderStatus()])).not.toContain(
+      value.ticket,
+    )
+  })
+
+  it.each(['Quittung', 'Punkte', 'Entzug', 'Opt-out', 'Neue Runde', 'Platz freigeben', 'Neue Erinnerung'])(
+    'stoppt einen wartenden Auftrag nach %s',
+    (change) => {
+      const game = match()
+      const seats = new LiveSeats(liveScore(game))
+      const id = approve(seats, 'A', 1)
+      seats.configurePush('A', pass())
+      seats.remind()
+      const [job] = seats.pushJobs()
+      if (change === 'Quittung') seats.acknowledge('A', seats.access('A').reminder!)
+      if (change === 'Punkte') {
+        game.draft[1].score = '0'
+        seats.update(liveScore(game), false)
+      }
+      if (change === 'Entzug') seats.decide(id, false)
+      if (change === 'Opt-out') seats.configurePush('A', null)
+      if (change === 'Neue Runde') seats.update(liveScore(match([])), true)
+      if (change === 'Platz freigeben') seats.receive('A', { action: 'release' })
+      if (change === 'Neue Erinnerung') seats.remind()
+      expect(job.start()).toBeUndefined()
+    },
+  )
+
+  it('trennt eine Annahme durch den Push-Dienst vom Live-Empfang und erkennt ungültige Abos', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    approve(seats, 'A', 1)
+    const value = pass()
+    seats.configurePush('A', value)
+    seats.disconnect('A')
+    seats.remind()
+    const [job] = seats.pushJobs()
+    expect(job.start()).toBe(value.ticket)
+    expect(job.start()).toBeUndefined()
+    expect(job.finish(200)).toBe(true)
+    expect(seats.reminderStatus()[0]).toMatchObject({ push: 'sent', received: false })
+    seats.remind()
+    expect(job.finish(410)).toBe(false)
+    const [retry] = seats.pushJobs()
+    expect(retry.start()).toBe(value.ticket)
+    expect(retry.finish(410)).toBe(true)
+    expect(seats.access('A').pushId).toBeNull()
+    seats.remind()
+    expect(seats.pushJobs()).toEqual([])
+  })
+})
+
 describe('Platzfreigabe am Spieltisch', () => {
   it('erlaubt weder Zuschauern noch wartenden oder abgelehnten Geräten einen Eintrag', () => {
     const seats = new LiveSeats(liveScore(match()))

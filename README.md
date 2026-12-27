@@ -33,9 +33,18 @@ Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den e
 
 **Fehlende Punkte anfordern.** Der Spielleiter sieht [über dem Spielstand](docs/erinnern.png), wen er mit **Alle erinnern** erreicht. Ein Tipp erinnert alle freigegebenen Mitspieler, deren Restpunkte noch fehlen. Ein Phasenhaken allein zählt weiterhin als offen, eine eingetragene 0 zählt als erledigt. Die Anzeige zählt die Empfangsbestätigungen der Handys. Ob jemand den Hinweis gelesen hat, bleibt privat. Nach fünf Sekunden könnt ihr erneut erinnern.
 
-Auf dem Handy führt **Zum Punktefeld** von der [Erinnerung](docs/erinnerung.png) direkt zur Eingabe. Schon getippte Zahlen bleiben erhalten. Nach einem kurzen Verbindungsabbruch holt das Handy die Erinnerung in derselben Sitzung nach, solange die Punkte noch fehlen. Der Hinweis erscheint in der Live-Ansicht. Bei geschlossener App gibt es keine Push-Nachricht.
+Auf dem Handy führt **Zum Punktefeld** von der [Erinnerung](docs/erinnerung.png) direkt zur Eingabe. Schon getippte Zahlen bleiben erhalten. Nach einem kurzen Verbindungsabbruch holt das Handy die Erinnerung in derselben Sitzung nach, solange die Punkte noch fehlen.
 
 Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Browser mit WebRTC. Lasst die App am Spieltisch im Vordergrund. Auf unterstützten Geräten könnt ihr beim Teilen den Bildschirm anlassen. Nach einem kurzen Abbruch verbindet sich das Handy automatisch erneut. Zum Wiedererkennen desselben Tabs dient eine zufällige Kennung im Sitzungsspeicher. Ist der Speicher gesperrt oder öffnet ihr den Link in einem anderen Tab, kann eine neue Zustimmung nötig sein.
+
+## Erinnerungen auf dem Sperrbildschirm
+
+1. **Android** – Öffne den QR-Link in einem Browser mit Web Push, etwa Chrome. **iPhone und iPad** – Ab [iOS und iPadOS 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) kopierst du zuerst in Safari unter „Push auf dem iPhone“ den Link. Wähle **Teilen → Zum Home-Bildschirm** und öffne die App über das neue Symbol. Tippe auf [Mit Link beitreten](docs/beitreten.png) und füge den Link ein. Hast du schon in Safari einen Platz belegt, gib ihn dort mit **Nur zuschauen** frei.
+2. Wähle **Mitspielen** und deinen Namen. Sobald die Spielleitung deinen Platz freigibt, tippe auf **Push aktivieren** und erlaube die Mitteilungen. Warte auf **Push ist aktiv**. Die Erlaubnis gilt für diese Freigabe bis zu zwölf Stunden. Mit **Push ausschalten** kannst du dich abmelden.
+3. **Alle erinnern** am Spieltisch genügt. Die offene Live-Ansicht bestätigt eine Erinnerung direkt. Wenn diese Bestätigung nach 1,2 Sekunden fehlt, sendet die App für aktivierte Plätze zusätzlich eine Push-Nachricht. „Push versendet“ bedeutet, dass der Push-Dienst die Nachricht angenommen hat. Für „Handy erreicht“ wartet der Spieltisch auf die Rückmeldung der Live-Ansicht.
+4. Tippe auf die Nachricht, um zum eigenen Platz zurückzukehren. Der Spielleiter muss den Spieltisch geöffnet lassen. Die Anzeige hängt von den Benachrichtigungs-, Sperrbildschirm- und Fokuseinstellungen des Handys ab. Bei abgelaufenem Abo kannst du Push erneut aktivieren.
+
+Die Nachricht enthält weder Spielernamen noch Punkte. Erst nach dem Aktivieren übermittelt das Handy das Browser-Abo an die Vercel-Funktion. Sie erstellt eine verschlüsselte Versandberechtigung, die der Spieltisch nur im Arbeitsspeicher hält. Beim Versand übergibt die Funktion die Nachricht an den jeweiligen Browser-Push-Dienst. Die App führt dafür keine zentrale Datenbank. Das Handy merkt sich Einladung und Sitzkennung zum Wiederöffnen im lokalen Browserspeicher, getrennt vom Spielarchiv. Die App entfernt diese Daten bei Abmeldung oder erkanntem Sitzentzug und bereinigt abgelaufene Einträge beim nächsten Öffnen.
 
 ## Regeln und Wertung
 
@@ -101,7 +110,9 @@ npm run preview -- --host 127.0.0.1 --port 4174 --strictPort
 
 Das öffentliche [Repository](https://github.com/rdzdbpsgct-max/phase10) ist mit dem Vercel-Projekt `phase10-super-punkte-rechner` verbunden. Die [GitHub-Integration von Vercel](https://vercel.com/docs/git/vercel-for-github) veröffentlicht Änderungen an `main` automatisch auf der [Produktionsadresse](https://phase10-super-punkte-rechner.vercel.app/). Für Pull Requests erstellt Vercel eine Vorschau.
 
-[vercel.json](vercel.json) legt Vite, `npm ci`, `npm run build` und die Ausgabe `dist` fest. Es werden keine Umgebungsvariablen oder API-Schlüssel benötigt. [GitHub Actions](.github/workflows/ci.yml) prüft Pushes und Pull Requests auf `main` unabhängig vom Deployment mit Node 24, ESLint, Vitest, Produktionsbuild und Playwright.
+[vercel.json](vercel.json) legt Vite, `npm ci`, `npm run build` und die Ausgabe `dist` fest. [GitHub Actions](.github/workflows/ci.yml) prüft Pushes und Pull Requests auf `main` unabhängig vom Deployment mit Node 24, ESLint, Vitest, Produktionsbuild und Playwright.
+
+Nur für Web Push benötigt die [Vercel-Funktion](api/push.ts) ein VAPID-Schlüsselpaar in `PUSH_PUBLIC_KEY` und `PUSH_PRIVATE_KEY` sowie 32 zufällige Bytes in `PUSH_TICKET_KEY`, jeweils Base64url ohne Padding. Die beiden geheimen Werte gehören ausschließlich in geschützte Servervariablen. Ein Wechsel des Schlüsselpaares erfordert eine neue Anmeldung der Geräte. Bei einer eigenen Domain müssen der erlaubte Ursprung und der VAPID-Kontakt in der Funktion angepasst werden. Die statische Vite-Vorschau enthält keine Serverfunktion. Die automatisierten Tests ersetzen die Versanddienste lokal und benötigen keine Produktionsschlüssel.
 
 Nach dem nächsten lokalen Commit werden Änderungen so übertragen.
 

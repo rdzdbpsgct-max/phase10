@@ -4,11 +4,12 @@ import '@fontsource-variable/outfit'
 import './styles.css'
 import App from './App'
 import { Spectator } from './Live'
+import { resolvePush } from './pushPhone'
 
 function Root() {
-  const [hash, setHash] = useState(() => location.hash)
+  const [hash, setHash] = useState(() => resolvePush(location.hash))
   useEffect(() => {
-    const change = () => setHash(location.hash)
+    const change = () => setHash(resolvePush(location.hash))
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])

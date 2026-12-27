@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { Avatar } from './art'
+import { IPhonePushHelp } from './JoinLink'
 import { Counter, phases } from './Rules'
 import { Modal } from './ui'
 import { entryError } from './liveEntry'
@@ -51,6 +52,7 @@ export function PlayerPanel(props: Props) {
             Mitspielen
           </button>
         </section>
+        {!assignment && <IPhonePushHelp />}
         {access.error && (
           <p role="alert" className="error">
             {access.error}
