@@ -14,6 +14,7 @@ import {
   Trash2,
   Trophy,
   Upload,
+  Volume2,
 } from 'lucide-react'
 import { evaluate } from './game'
 import { asSetup, decode, download, fresh, key, load, modeOf, start, type Data, type Match } from './store'
@@ -22,6 +23,8 @@ import { JoinLink } from './JoinLink'
 import NewGame from './Setup'
 import Handbook from './Rules'
 import Table from './Table'
+import { useHostAnnouncements } from './Announce'
+import { SpeechDialog } from './SpeechDialog'
 import { Footer, Modal } from './ui'
 
 const navigation = [
@@ -180,10 +183,12 @@ function Archive({
 
 function Preferences({
   data,
+  configureSpeech,
   close,
   replace,
 }: {
   data: Data
+  configureSpeech: () => void
   close: () => void
   replace: (data: Data) => void
 }) {
@@ -233,6 +238,18 @@ function Preferences({
               </button>
             </div>
           </div>
+          <button
+            className="speech-link"
+            onClick={configureSpeech}
+            aria-haspopup="dialog"
+            aria-label="Sprachansagen"
+          >
+            <Volume2 size={21} />
+            <span>
+              Sprachansagen<small>Stimme, Lautstärke und Sprechtempo</small>
+            </span>
+            <ChevronRight size={20} />
+          </button>
           {data.current !== null && <JoinLink current />}
           <h3 className="mt-5">Spielstände sichern</h3>
           <p className="muted mt-2 mb-4">
@@ -298,6 +315,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('table')
   const [settings, setSettings] = useState(false)
   const game = data.games.find((g) => g.id === data.current)
+  const speech = useHostAnnouncements(page === 'table' ? game?.id : undefined)
   const [stamp, setStamp] = useState(0)
 
   useEffect(() => {
@@ -407,6 +425,7 @@ export default function App() {
         {!game && page === 'table' && <JoinLink />}
         {game ? (
           <Table
+            speech={speech}
             visible={page === 'table'}
             game={game}
             key={game.id}
@@ -445,6 +464,7 @@ export default function App() {
       {settings && (
         <Preferences
           data={data}
+          configureSpeech={speech.configure}
           close={() => setSettings(false)}
           replace={(next) => {
             const restore = next.games !== data.games
@@ -457,6 +477,7 @@ export default function App() {
           }}
         />
       )}
+      {speech.configuring && <SpeechDialog speech={speech} />}
     </div>
   )
 }

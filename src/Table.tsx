@@ -27,7 +27,7 @@ import { Modal } from './ui'
 import { useSharing } from './Live'
 import { liveScore } from './liveScore'
 import { RoundBar } from './TableMode'
-import { HostVoice, useHostAnnouncements, VoiceNotice } from './Announce'
+import { HostVoice, type HostAnnouncements, VoiceNotice } from './Announce'
 import { GameRecap } from './GameRecap'
 import { SeatPush, type HostPhones } from './SeatPush'
 
@@ -455,13 +455,13 @@ function Timeline({ game, save, recap }: Actions & { recap?: () => void }) {
 
 export default function Table({
   visible,
+  speech,
   game,
   save,
   another,
   replay,
-}: Actions & { visible: boolean; another: () => void; replay: () => void }) {
+}: Actions & { visible: boolean; speech: HostAnnouncements; another: () => void; replay: () => void }) {
   const share = useSharing(game, save)
-  const speech = useHostAnnouncements(visible)
   const board = evaluate(game)
   const { winner, tiebreak } = board
   const entry = useRoundEntry(board, game.draft)
@@ -615,7 +615,7 @@ export default function Table({
                 Revanche
               </button>
             </div>
-            {speech.failed && <VoiceNotice speech={speech} />}
+            <VoiceNotice speech={speech} />
           </div>
           <section className="panel ranking">
             <h2>

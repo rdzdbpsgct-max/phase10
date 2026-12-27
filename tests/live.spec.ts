@@ -766,6 +766,7 @@ test('Tischmodus schützt Handypunkte vor paralleler Wertung und zeigt Zuschauer
     const card = screen.getByRole('region', { name: 'Spielstand für Spieler 2' })
     await expect(table.getByRole('switch', { name: 'Automatische Ansagen' })).toBeVisible()
     await expect(viewer.getByRole('switch', { name: 'Automatische Ansagen' })).toHaveCount(0)
+    await expect(viewer.getByRole('button', { name: 'Sprachansagen einstellen' })).toHaveCount(0)
     await expect(screen.getByText('Live · Nur Ansicht')).toBeVisible()
     await expect(card.getByText('Noch offen')).toBeVisible()
 
@@ -774,6 +775,7 @@ test('Tischmodus schützt Handypunkte vor paralleler Wertung und zeigt Zuschauer
     await expect(points).toBeEditable()
     const edit = table.getByRole('button', { name: 'Wertung für Spieler 2' })
     await expect(phone.getByRole('switch', { name: 'Automatische Ansagen' })).toHaveCount(0)
+    await expect(phone.getByRole('button', { name: 'Sprachansagen einstellen' })).toHaveCount(0)
     await edit.click()
     const sheet = page.getByRole('dialog', { name: 'Restpunkte', exact: true })
     await sheet.getByRole('button', { name: '25 Punkte', exact: true }).click()

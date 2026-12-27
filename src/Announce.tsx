@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Volume2, Square } from 'lucide-react'
+import { SlidersHorizontal, Volume2, Square } from 'lucide-react'
 import type { LiveScore } from './liveScore'
 import { roundAnnouncement } from './roundAnnouncement'
+import {
+  defaults,
+  localVoices,
+  readSettings,
+  storeSettings,
+  voiceFor,
+  type SpeechSettings,
+} from './speechSettings'
 import './announce.css'
 
 const preference = 'spielblock-auto-ansagen'
@@ -16,8 +24,8 @@ function readPreference() {
 
 // Der Spieltisch behält eine Stimme über Runden- und Ansichtswechsel hinweg.
 // Im QR-Fenster gibt es nur die manuelle Wiedergabe.
-function useSpeech() {
-  const [voice, setVoice] = useState<SpeechSynthesisVoice>()
+function useSpeech(settings: SpeechSettings = defaults) {
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
   const [speaking, setSpeaking] = useState(false)
   const [failed, setFailed] = useState(false)
   const current = useRef<SpeechSynthesisUtterance | null>(null)
@@ -34,7 +42,7 @@ function useSpeech() {
   useEffect(() => {
     const synth = window.speechSynthesis
     if (!synth || !window.SpeechSynthesisUtterance) return
-    const update = () => setVoice(synth.getVoices().find((v) => v.localService && /^de(-|_|$)/i.test(v.lang)))
+    const update = () => setVoices(localVoices(synth.getVoices()))
     update()
     synth.addEventListener('voiceschanged', update)
     return () => {
@@ -46,13 +54,16 @@ function useSpeech() {
     }
   }, [])
 
-  function speak(score: LiveScore, lastWinner?: string) {
+  function play(text: string, options: SpeechSettings) {
     stop()
-    if (!voice) return
+    const voice = voiceFor(voices, options.voice)
+    if (!voice || !options.volume) return
     try {
-      const line = new SpeechSynthesisUtterance(roundAnnouncement(score, lastWinner))
+      const line = new SpeechSynthesisUtterance(text)
       line.voice = voice
       line.lang = voice.lang
+      line.volume = options.volume / 100
+      line.rate = options.rate
       function finish(error: boolean) {
         // Ein spätes Ende der alten Ansage darf die neue nicht unterbrechen.
         if (current.current !== line) return
@@ -71,16 +82,44 @@ function useSpeech() {
       setFailed(true)
     }
   }
-  return { available: !!voice, speaking, failed, speak, stop }
+
+  function speak(score: LiveScore, lastWinner?: string) {
+    play(roundAnnouncement(score, lastWinner), settings)
+  }
+  return {
+    voices,
+    available: voices.length > 0,
+    muted: settings.volume === 0,
+    speaking,
+    failed,
+    play,
+    speak,
+    stop,
+  }
 }
 
-export function useHostAnnouncements(visible: boolean) {
-  const speech = useSpeech()
+export function useHostAnnouncements(activeGame?: string) {
+  const [settings, setSettings] = useState(readSettings)
+  const [configuring, setConfiguring] = useState(false)
+  const speech = useSpeech(settings)
   const { stop } = speech
   const [automatic, setAutomatic] = useState(readPreference)
-  useEffect(() => {
-    if (!visible) stop()
-  }, [visible, stop])
+  // Bei Seiten- oder Partiewechsel endet die laufende Ansage.
+  useEffect(() => stop, [activeGame, stop])
+
+  function configure() {
+    stop()
+    setConfiguring(true)
+  }
+
+  function closeSettings(next?: SpeechSettings) {
+    stop()
+    if (next) {
+      setSettings(next)
+      storeSettings(next)
+    }
+    setConfiguring(false)
+  }
 
   function toggle() {
     if (automatic) stop()
@@ -92,7 +131,7 @@ export function useHostAnnouncements(visible: boolean) {
       // Bei gesperrtem Speicher gilt die Wahl für diese Partie.
     }
   }
-  return { ...speech, automatic, toggle }
+  return { ...speech, automatic, toggle, settings, configuring, configure, closeSettings }
 }
 
 type Speech = ReturnType<typeof useSpeech>
@@ -101,7 +140,7 @@ type Props = { score: LiveScore; lastWinner?: string }
 
 function Playback({ speech, score, lastWinner }: Props & { speech: Speech }) {
   const { speaking, stop, speak } = speech
-  if (!speech.available && !speaking) return null
+  if ((!speech.available || speech.muted) && !speaking) return null
   const title = speaking ? 'Ansage stoppen' : score.winner !== null ? 'Endstand ansagen' : 'Runde ansagen'
   return (
     <button
@@ -138,12 +177,23 @@ export function HostVoice({ speech, score, lastWinner }: Props & { speech: HostA
         </button>
       )}
       <Playback speech={speech} score={score} lastWinner={lastWinner} />
+      <button
+        type="button"
+        className="icon-btn voice-settings"
+        aria-label="Sprachansagen einstellen"
+        title="Sprachansagen einstellen"
+        aria-haspopup="dialog"
+        onClick={speech.configure}
+      >
+        <SlidersHorizontal size={20} />
+      </button>
     </div>
   )
 }
 
 export function VoiceNotice({ speech }: { speech: Speech }) {
   if (!speech.available) return <small className="voice-hint">Keine lokale deutsche Stimme verfügbar.</small>
+  if (speech.muted) return <small className="voice-hint">Ansagen stumm · Lautstärke 0 %</small>
   if (!speech.failed) return null
   return (
     <small className="voice-hint failed" role="alert">

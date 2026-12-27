@@ -16,7 +16,16 @@ Tragt euch in Sitzreihenfolge im Uhrzeigersinn ein. Über das Kartensymbol wähl
 
 Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus wach.
 
-### Automatische Ansagen
+### Sprachansagen
+
+Öffne vor Spielbeginn **Einstellungen → Sprachansagen** oder tippe während der Partie auf das Reglersymbol neben dem Lautsprecher. In der [Handyansicht](docs/sprachansagen.png) siehst du die verfügbaren Einstellungen.
+
+1. Wähle eine lokale deutsche **Stimme** aus. **Automatisch** nutzt die erste passende Stimme auf diesem Gerät. Fehlt deine Auswahl vorübergehend, springt die erste verfügbare deutsche Stimme ein.
+2. Stelle die **Lautstärke** von 0 bis 100 % und das **Sprechtempo** von 0,5× bis 2,0× ein. 0 % schaltet die Ansagen stumm. Die Lautstärke anderer Apps bleibt unverändert.
+3. Mit **Testansage abspielen** hörst du ein Beispiel, auch bei ausgeschalteter Automatik. Du kannst es jederzeit stoppen. **Standardwerte** stellt die automatische Stimmenwahl, 100 % und 1,0× zur Probe ein.
+4. **Speichern** übernimmt die Auswahl für manuelle und automatische Ansagen in diesem Browser. Das Kreuz verwirft die Änderungen. Die Spracheinstellungen bleiben außerhalb der Spielstandssicherung und der QR-Freigabe.
+
+### Nach jeder Runde
 
 Schalte als Spielleitung **Automatische Ansagen** neben dem Lautsprecher ein. Auf schmalen Bildschirmen heißt der Schalter im Tischmodus **Auto**. Er ist anfangs aus. Das Gerät merkt sich die Wahl auch für die nächste Partie. Du brauchst eine lokale deutsche Stimme im Browser. Mit der Lautsprechertaste kannst du eine Ansage wiederholen oder stoppen.
 
