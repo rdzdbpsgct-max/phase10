@@ -125,9 +125,9 @@ details[open] summary > svg { transform:rotate(180deg); }
 .row-cards { gap:3px; }
 .mini-card { display:inline-grid; place-items:center; width:26px; height:37px; background:var(--card); color:white; border:1.6px solid white; font-size:16px; line-height:1; font-weight:800; border-radius:5px; box-shadow:0 2px 6px #03081629; }
 .count-row .mini-card { width:35px; height:46px; }
-.c0 { --card:#e53e4e; }
-.c1 { --card:#286fef; }
-.c2 { --card:#08885d; }
+.c0 { --card:#d52b42; }
+.c1 { --card:#2465dc; }
+.c2 { --card:#067e54; }
 .c3 { --card:#ffce30; color:#332907; }
 .rule-text p,.rule-text ol { color:var(--muted); font-size:15px; line-height:1.55; margin:0 0 12px; }
 .rule-text ol { padding-left:22px; list-style:decimal; }

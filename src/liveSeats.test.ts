@@ -97,6 +97,56 @@ describe('Push für einen freigegebenen Platz', () => {
     expect(seats.startTest(replacement)).toBeDefined()
   })
 
+  it.each(['Testnachricht', 'Ablaufzeit'])(
+    'beendet eine laufende Erinnerung bei ungültigem Abo durch %s',
+    (reason) => {
+      vi.useFakeTimers()
+      try {
+        const seats = new LiveSeats(liveScore(match()))
+        const id = approve(seats, 'A', 1)
+        const active = testPass()
+        seats.configurePush('A', active)
+        seats.remind()
+        const [job] = seats.pushJobs()
+        expect(job.start()).toBe(active.ticket)
+        expect(seats.reminderStatus()[0].push).toBe('pending')
+        if (reason === 'Testnachricht') expect(seats.startTest(id)?.finish(410)).toBe(true)
+        else vi.advanceTimersByTime(60000)
+        expect(seats.reminderStatus()[0]).toMatchObject({ push: 'failed', received: false })
+        expect(seats.hostSeats()[0].push).toBe('expired')
+        expect(job.finish(200)).toBe(false)
+        expect(seats.reminderStatus()[0].push).toBe('failed')
+        expect(seats.pushJobs()).toEqual([])
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
+
+  it('übergibt eine alte Freigabe und ihr Abo nicht an eine neue Person auf demselben Sitz', () => {
+    const game = match()
+    const seats = new LiveSeats(liveScore(game))
+    const assignment = approve(seats, 'A', 1)
+    const waiting = request(seats, 'B', 0)
+    approve(seats, 'C', 2)
+    const unchanged = seats.access('C')
+    seats.configurePush('A', testPass())
+    seats.remind()
+    const [job] = seats.pushJobs()
+    game.players = ['Grün', 'Violett', 'Gelb']
+    seats.update(liveScore(game), false)
+    expect(seats.access('A')).toMatchObject({ assignment: null, pushId: null, taken: [2] })
+    expect(seats.access('B').assignment).toBeNull()
+    expect(seats.decide(waiting, true)).toBeUndefined()
+    expect(seats.access('C').assignment).toEqual(unchanged.assignment)
+    expect(seats.access('C').version).toBe(unchanged.version)
+    expect(seats.startTest(assignment)).toBeUndefined()
+    expect(job.start()).toBeUndefined()
+    expect(seats.receive('A', input(seats, 'A')).kind).toBe('error')
+    approve(seats, 'D', 1)
+    expect(seats.access('D').pushId).toBeNull()
+  })
+
   it('aktualisiert Fehler, Sendesperre und Ablaufzeit automatisch und nur für das betroffene Handy', () => {
     vi.useFakeTimers()
     try {
@@ -179,6 +229,8 @@ describe('Push für einen freigegebenen Platz', () => {
     expect(job.start()).toBe(value.ticket)
     expect(job.start()).toBeUndefined()
     expect(job.finish(200)).toBe(true)
+    expect(job.finish(410)).toBe(false)
+    expect(seats.access('A').pushId).toBe(value.id)
     expect(seats.reminderStatus()[0]).toMatchObject({ push: 'sent', received: false })
     seats.remind()
     expect(job.finish(410)).toBe(false)
@@ -236,8 +288,10 @@ describe('Platzfreigabe am Spieltisch', () => {
     const seats = new LiveSeats(board)
     request(seats, 'A', 0)
     approve(seats, 'B', 2)
-    seats.disconnect('A')
-    seats.disconnect('B')
+    expect(seats.disconnect('A')).toBe(true)
+    expect(seats.disconnect('A')).toBe(false)
+    expect(seats.disconnect('B')).toBe(false)
+    expect(seats.receive('A', { action: 'release' }).kind).toBe('error')
     expect(seats.access('A')).toMatchObject({ assignment: null, taken: [2] })
     expect(isPlayerAccess(seats.access('B'), board)).toBe(true)
     expect(seats.receive('B', input(seats, 'B')).kind).toBe('save')
@@ -469,5 +523,17 @@ describe('Erinnerungen an fehlende Restpunkte', () => {
     for (const reminder of [null, 0, -1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, '1', true]) {
       expect(isPlayerAccess({ ...access, reminder }, board)).toBe(false)
     }
+  })
+
+  it('erkennt widersprüchliche Sitzlisten und Speicherbestätigungen ohne Freigabe', () => {
+    const board = liveScore(match())
+    const seats = new LiveSeats(board)
+    request(seats, 'A', 1)
+    const pending = seats.access('A')
+    expect(isPlayerAccess(pending, board)).toBe(true)
+    expect(isPlayerAccess({ ...pending, taken: [1, 1] }, board)).toBe(false)
+    expect(isPlayerAccess({ ...pending, saved: true }, board)).toBe(false)
+    expect(isPlayerAccess({ ...pending, version: 3 }, board)).toBe(false)
+    expect(isPlayerAccess({ ...pending, assignment: { ...pending.assignment, id: 0 } }, board)).toBe(false)
   })
 })

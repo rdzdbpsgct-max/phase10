@@ -38,6 +38,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.0.1",
     "globals": "^17.4.0",

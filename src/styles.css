@@ -51,7 +51,7 @@
   --dim: #647598;
   --gold: #8a5700;
   --blue: #2d62ca;
-  --good: #087a51;
+  --good: #046b47;
   --bad: #b82037;
   --selected: #fff7da;
   --shadow: 0 12px 32px #3354890d;
@@ -107,7 +107,7 @@ nav button[aria-current]::after {
 .primary,.secondary,.danger { min-height:48px; padding:12px 20px; font-size:16px; line-height:1.25; border-radius:13px; text-align:center; }
 .primary { font-weight:750; color:#141927; background:linear-gradient(180deg,#ffda56,#ffc32c); box-shadow:inset 0 1px 0 #fff6aa,0 3px 0 #cb8012,0 6px 18px #ffa60016; }
 .secondary { background:var(--field); border:1px solid var(--line); font-weight:600; }
-.danger { background:#e1324b; color:white; }
+.danger { background:#cc2440; color:white; }
 .split { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .split button { padding-inline:6px; }
 .panel {

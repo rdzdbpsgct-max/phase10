@@ -53,7 +53,9 @@ test('Tischmodus führt reihum an eingetragenen Sitzen vorbei und wartet auf die
   await tap(page, 'Schließen')
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
-  await expect(byName(page, 'Verlauf für Spieler 1').locator('..')).toContainText('35')
+  await expect(
+    page.getByRole('button', { name: /^Verlauf für Spieler 1 \d+\. Platz/ }).locator('..'),
+  ).toContainText('35')
 })
 
 test('Doppelte Null lässt sich mit einem Schritt korrigieren und behält den manuell gesetzten Haken', async ({

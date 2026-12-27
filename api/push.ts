@@ -134,7 +134,8 @@ async function openTicket(ticket: string, key: Uint8Array) {
     const { id, expires, subData } = payload
     if (typeof expires !== 'number' || expires <= Date.now() || !validId(id) || !subscription(subData))
       return null
-    return { id, subData }
+    // Auch ältere Tickets können länger als das zugehörige Browser-Abo gelten.
+    return { id, subData, expires: Math.min(expires, subData.expirationTime ?? Infinity) }
   } catch {
     return null
   }
@@ -157,7 +158,7 @@ export default {
     if (body.action === 'register') {
       if (Object.keys(body).length !== 3 || !validId(body.id)) return reply(400)
       if (!subscription(body.subscription)) return reply(410)
-      const expires = Date.now() + lifetime
+      const expires = Math.min(Date.now() + lifetime, body.subscription.expirationTime ?? Infinity)
       try {
         const ticket = await new EncryptJWT({ id: body.id, subData: body.subscription, expires })
           .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
@@ -180,12 +181,14 @@ export default {
     if (body.ticket.length > maxTicket) return reply(413)
     const data = await openTicket(body.ticket, ticketKey)
     if (!data) return reply(410)
+    const remaining = data.expires - Date.now()
+    if (remaining <= 0) return reply(410)
     if (!allowed(type + ':' + data.subData.endpoint, 1, 5000)) return reply(429)
     try {
       // web-push verwendet https.request ohne automatische Weiterleitungen.
       await sendNotification(data.subData, JSON.stringify({ type, id: data.id }), {
         vapidDetails: { subject: production + '/', publicKey, privateKey },
-        TTL: 90,
+        TTL: Math.min(90, Math.floor(remaining / 1000)),
         urgency: 'high',
         topic: 'phase10-' + type,
         timeout: 8000,

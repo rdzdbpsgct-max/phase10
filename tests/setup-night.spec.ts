@@ -44,5 +44,7 @@ test('Auslosen erhält die Sitzfolge und übernimmt den Geber auch nach Neuladen
   await page.reload()
   await checkSeats(page, 3, 4)
   await button(page, 'Spiel starten').click()
-  await expect(button(page, 'Verlauf für Blau')).toContainText('Gibt Karten')
+  await expect(page.getByRole('button', { name: /^Verlauf für Blau \d+\. Platz/ })).toContainText(
+    'Gibt Karten',
+  )
 })

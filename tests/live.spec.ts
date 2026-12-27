@@ -168,14 +168,14 @@ test('Nur der Spieltisch meldet die letzte QR-Punkteingabe und nimmt den Hinweis
     const { phone, phase, points, send } = await requestSeat(guest, url, 2)
     await button('Spieler 2 zulassen').click()
     const overview = page.getByRole('group', { name: 'Punkteeingaben' })
-    const missing = overview.getByRole('button', { name: 'Spieler 2 – Punkte fehlen' })
-    const captured = overview.getByRole('button', { name: 'Spieler 2 – Punkte erfasst' })
+    const missing = overview.getByRole('button', { name: 'Spieler 2 Fehlt' })
+    const captured = overview.getByRole('button', { name: 'Spieler 2 Erfasst' })
     const message = 'Du kannst die Runde abschließen.'
     const ready = page.getByRole('status').filter({ hasText: message })
     await score(page, 1).fill('0')
     await score(page, 3).fill('10')
     await score(page, 4).fill('7')
-    await expect(overview.getByRole('button', { name: 'Spieler 4 – Punkte prüfen' })).toBeVisible()
+    await expect(overview.getByRole('button', { name: 'Spieler 4 Prüfen' })).toBeVisible()
     await score(page, 4).fill('20')
     await expect(missing).toBeVisible()
 

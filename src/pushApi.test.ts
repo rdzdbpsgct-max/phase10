@@ -154,12 +154,21 @@ describe('Push-API', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('prüft das Ablaufdatum des Abos auch beim Erinnern', async () => {
-    const expirationTime = Date.now() + 1000
-    const response = await post({ ...registration, subscription: { ...subscription, expirationTime } })
+  it('begrenzt die Freigabe und die Zustellzeit auf die Restlaufzeit des Abos', async () => {
+    const expirationTime = Date.now() + 12_500
+    const short = { ...subscription, endpoint: endpoint + '-kurz', expirationTime }
+    const response = await post({ ...registration, subscription: short })
+    const { ticket, expires } = await response.json()
+    expect(expires).toBe(expirationTime)
+    expect((await remind(ticket)).status).toBe(200)
+    expect(send.mock.calls[0][2]?.TTL).toBe(12)
+    vi.setSystemTime(expirationTime - 300)
+    expect((await post({ action: 'test', ticket })).status).toBe(200)
+    expect(send.mock.calls[1][2]?.TTL).toBe(0)
     vi.setSystemTime(expirationTime)
-    expect((await remind((await response.json()).ticket)).status).toBe(410)
-    expect(send).not.toHaveBeenCalled()
+    expect((await remind(ticket)).status).toBe(410)
+    expect((await post({ action: 'test', ticket })).status).toBe(410)
+    expect(send).toHaveBeenCalledTimes(2)
   })
 
   it('begrenzt wiederholte Erinnerungen je Abo auch über verschiedene Tickets', async () => {

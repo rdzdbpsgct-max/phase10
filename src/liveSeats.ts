@@ -33,10 +33,13 @@ export function isPlayerAccess(value: unknown, score: LiveScore): value is Playe
   const validSeat = (s: number) => Number.isInteger(s) && s >= 0 && s < score.rows.length
   return (
     Array.isArray(taken) &&
+    taken.length <= score.rows.length &&
     taken.every(validSeat) &&
+    new Set(taken).size === taken.length &&
     Number.isSafeInteger(version) &&
     version >= 0 &&
     typeof saved === 'boolean' &&
+    (assignment?.approved === true || (!saved && version === 0)) &&
     (pushId === undefined ||
       pushId === null ||
       (typeof pushId === 'string' && pushIdPattern.test(pushId) && assignment?.approved === true)) &&
@@ -53,6 +56,7 @@ export function isPlayerAccess(value: unknown, score: LiveScore): value is Playe
         taken.includes(assignment.seat) &&
         typeof assignment.approved === 'boolean' &&
         Number.isSafeInteger(assignment.id) &&
+        assignment.id > 0 &&
         typeof assignment.code === 'string' &&
         /^\d{4}$/.test(assignment.code)))
   )
@@ -99,12 +103,15 @@ export class LiveSeats {
     }
     this.score = next
     for (const [device, a] of this.assignments) {
-      if (!needsPoints(next, a.seat)) this.reminders.delete(device)
+      const row = next.rows.find((row) => row.index === a.seat)
+      // Ein Wechsel der Person am selben Sitz erfordert eine neue Freigabe.
       if (
-        !a.approved &&
-        (next.winner !== null || !next.rows.some((row) => row.index === a.seat && row.active))
-      )
-        this.assignments.delete(device)
+        !row ||
+        row.name !== previous.get(a.seat)?.name ||
+        (!a.approved && (next.winner !== null || !row.active))
+      ) {
+        this.release(device)
+      } else if (!needsPoints(next, a.seat)) this.reminders.delete(device)
     }
   }
 
@@ -154,7 +161,7 @@ export class LiveSeats {
         finish: (status: number) => {
           if (this.pass(device) !== pass || this.tests.get(pass) !== test || test.result !== 'pending')
             return false
-          if (status === 410) this.passes.set(device, null)
+          if (status === 410) this.expirePass(device)
           test.result = status === 200 ? 'sent' : status === 429 ? 'limited' : 'failed'
           test.until = Date.now() + 5000
           return true
@@ -167,7 +174,8 @@ export class LiveSeats {
     for (const [device, { seat, approved }] of this.assignments) {
       if (!approved || !needsPoints(this.score, seat)) continue
       const current = this.reminders.get(device)
-      const push = current?.push ?? (this.pass(device) ? 'ready' : undefined)
+      const pass = this.pass(device)
+      const push = current?.push ?? (pass ? 'ready' : undefined)
       pending.push({ seat, id: current?.id ?? null, received: current?.received ?? false, push })
     }
     return pending
@@ -186,9 +194,16 @@ export class LiveSeats {
     current.received = true
     return true
   }
+  private expirePass(device: string) {
+    this.passes.set(device, null)
+    // Eine parallele Testnachricht oder der Ablauf kann den Versand
+    // beenden, bevor die Antwort auf die Erinnerung eintrifft.
+    const reminder = this.reminders.get(device)
+    if (reminder?.push === 'pending') reminder.push = 'failed'
+  }
   private pass(device: string) {
     const pass = this.passes.get(device)
-    if (pass && pass.expires <= Date.now()) this.passes.set(device, null)
+    if (pass && pass.expires <= Date.now()) this.expirePass(device)
     return this.passes.get(device)
   }
   configurePush(device: string, value: unknown) {
@@ -215,9 +230,9 @@ export class LiveSeats {
             return pass.ticket
           },
           finish: (status: number) => {
-            if (!current()) return false
+            if (!current() || reminder.push !== 'pending') return false
             reminder.push = status === 200 ? 'sent' : 'failed'
-            if (status === 410) this.passes.set(device, null)
+            if (status === 410) this.expirePass(device)
             return true
           },
         },
@@ -236,8 +251,13 @@ export class LiveSeats {
       error: null,
     }
   }
+  private release(device: string) {
+    this.passes.delete(device)
+    this.reminders.delete(device)
+    return this.assignments.delete(device)
+  }
   disconnect(device: string) {
-    if (!this.assignments.get(device)?.approved) this.assignments.delete(device)
+    return !this.assignments.get(device)?.approved && this.release(device)
   }
 
   // Diese Funktion ist nur über den Spieltisch erreichbar.
@@ -248,9 +268,7 @@ export class LiveSeats {
         this.assignments.set(device, { ...a, approved: true })
         this.versions.set(a.seat, ++this.sequence)
       } else if (!allow) {
-        this.passes.delete(device)
-        this.reminders.delete(device)
-        this.assignments.delete(device)
+        this.release(device)
       }
       return device
     }
@@ -261,10 +279,8 @@ export class LiveSeats {
     const keys = Object.keys(input).length
     const request = input as PlayerRequest
     const assigned = this.assignments.get(device)
-    if (request.action === 'release' && keys === 1) {
-      this.passes.delete(device)
-      this.reminders.delete(device)
-      this.assignments.delete(device)
+    if (request.action === 'release' && keys === 1 && assigned) {
+      this.release(device)
       return { kind: 'changed' }
     }
     if (request.action === 'request' && keys === 2 && !assigned) {

@@ -12,6 +12,8 @@ Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Kü
 
 Tragt euch in Sitzreihenfolge im Uhrzeigersinn ein. Über das Kartensymbol wählt ihr den ersten Geber aus. **Geber auslosen** wählt einen Platz zufällig und lässt die Sitzordnung unverändert. Auf dem Handy steht **Spiel starten** direkt unter der Spielerliste.
 
+Unter **Neues Spiel → [Spielgruppe übernehmen](docs/spielgruppe.png)** holt ihr die letzte Sitzfolge, Namen, Avatare, den ersten Geber und die Regeln aus einer früheren Partie. Die Auswahl ersetzt die aktuelle Vorbereitung. Ihr könnt sie vor dem Start noch ändern. Die alte Partie bleibt im Archiv, das neue Spiel beginnt mit null Punkten.
+
 Öffnet nach dem Start den **Tischmodus**. Oben steht, wer gibt und wer beginnt. Tippt auf die Karten unter einer Phase, um die Kombination nachzulesen. Die Beispiele zeigen eine mögliche Lösung. Unter **Ausgelegt** könnt ihr die Phase schon während der Runde abhaken.
 
 Bei unterstützten Geräten hält das Monitorsymbol den Bildschirm im Tischmodus wach.
@@ -67,9 +69,13 @@ Der [Partierückblick](docs/rueckblick.png) steht nach der ersten gewerteten Run
 
 Der Spielleiter sieht über der **Rangliste** für jeden aktiven Spieler den Status **Fehlt**, **Erfasst** oder **Prüfen**. Ein Tipp auf den Namen in der Übersicht führt direkt zum Punktefeld. Ein Phasenhaken allein lässt das Feld offen. Sobald alle gültigen Punkte vorliegen und genau eine Person 0 hat, erscheint ein grüner Hinweis. Ein Tipp darauf springt zur Schaltfläche **Runde abschließen**. Erst der Spielleiter bestätigt den Abschluss.
 
+Mit **Enter** im Restpunktefeld springt die Spielleitung zur nächsten offenen oder fehlerhaften Eingabe in der angezeigten Reihenfolge. Bereits gültige Einträge und ausgeschiedene Spieler werden übersprungen. Sind alle Werte gültig, erhält **Runde abschließen** den Fokus. Erst ein weiterer Tastendruck oder ein Tipp bestätigt.
+
 Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den ersten Platz oben. Im klassischen Spiel und Kurzspiel zählen zuerst die geschafften Phasen, dann die wenigsten Gesamtpunkte. Bei „10 Runden“ zählen allein die Punkte. Bei Gleichstand teilen sich mehrere Personen einen Platz. Während der Eingabe bleiben die Zeilen stabil. Die Sitzfolge für den Geberwechsel bleibt erhalten.
 
 „Neues Spiel“ lässt die bisherige Partie im Archiv. Über „Partien“ könnt ihr sie fortsetzen, Endstände ansehen oder einzelne Spiele löschen. „Revanche“ startet nach dem Sieg mit denselben Personen und Regeln. Für die Statistik zählen abgeschlossene Partien. Gleiche Namen werden zusammengefasst.
+
+Mit **Nach Spielern suchen** findet ihr in der Gruppenwahl und unter **Partien** auch Kombinationen mehrerer Namen. Trennt sie durch Leerzeichen oder Kommas. Die Suche gilt für das ganze Archiv und die Statistik. Die Schalter **Laufend** und **Beendet** filtern zusätzlich die Liste. Längere Listen zeigen zuerst 20 Treffer.
 
 ## Per QR-Code mitspielen oder zuschauen
 
@@ -78,7 +84,7 @@ Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den e
 3. Wer selbst eintragen möchte, tippt auf **Mitspielen** und wählt den eigenen Namen. Vergleicht die vierstellige Nummer auf beiden Geräten. Der Spielleiter tippt bei der passenden Anfrage auf **Zulassen**. Die Anfrage erscheint auch dann am Spieltisch, wenn ihr das QR-Fenster schon mit **Weiterspielen** geschlossen habt.
 4. Auf dem eigenen Handy könnt ihr die Phase abhaken und eure Restpunkte direkt oder mit dem Rechner erfassen. Tippt auf **Eintrag senden** und wartet auf die Bestätigung. Ihr könnt den Haken schon während der Runde senden und später die Punkte ergänzen. Bei 0 Punkten erscheint der Haken automatisch. Eine zweite Null wird abgelehnt. Im Stechen können nur die beteiligten Spieler eintragen.
 5. **Nur der Spielleiter schließt die Runde ab.** Er kann fehlende Einträge ergänzen und Fehler korrigieren. Die App prüft wie gewohnt alle Pflichtfelder und die eine Null. Ein Haken und Werte mit Pluszeichen zeigen laufende Eingaben. Die Rangfolge aktualisiert sich nach dem Abschluss, die Zuordnung zum eigenen Namen bleibt erhalten.
-6. Über **Nur zuschauen** gebt ihr euren Platz frei. Auch der Spielleiter kann unter **Live → Entziehen** einzelne Berechtigungen zurücknehmen, etwa beim Handywechsel. **Freigabe beenden** trennt alle Geräte. Ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung ebenfalls. Die nächste Freigabe erzeugt einen neuen Link.
+6. Über **Nur zuschauen** gebt ihr euren Platz frei. Auch der Spielleiter kann unter **Live → Entziehen** einzelne Berechtigungen zurücknehmen, etwa beim Handywechsel. Eine Namensänderung beendet die Eingabefreigabe dieses Platzes. Wählt den Platz anschließend neu und bestätigt die Anfrage. **Freigabe beenden** trennt alle Geräte. Ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung ebenfalls. Die nächste Freigabe erzeugt einen neuen Link.
 
 **Fehlende Punkte anfordern.** Der Spielleiter sieht [über dem Spielstand](docs/erinnern.png), wen er mit **Alle erinnern** erreicht. Ein Tipp erinnert alle freigegebenen Mitspieler, deren Restpunkte noch fehlen. Ein Phasenhaken allein zählt weiterhin als offen, eine eingetragene 0 zählt als erledigt. Die Anzeige zählt die Empfangsbestätigungen der Handys. Ob jemand den Hinweis gelesen hat, bleibt privat. Nach fünf Sekunden könnt ihr erneut erinnern.
 
@@ -89,7 +95,7 @@ Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Br
 ## Erinnerungen auf dem Sperrbildschirm
 
 1. **Android** – Öffne den QR-Link in einem Browser mit Web Push, etwa Chrome. **iPhone und iPad** – Ab [iOS und iPadOS 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/) kopierst du zuerst in Safari unter „Push auf dem iPhone“ den Link. Wähle **Teilen → Zum Home-Bildschirm** und öffne die App über das neue Symbol. Tippe auf [Mit Link beitreten](docs/beitreten.png) und füge den Link ein. Hast du schon in Safari einen Platz belegt, gib ihn dort mit **Nur zuschauen** frei.
-2. Wähle **Mitspielen** und deinen Namen. Sobald die Spielleitung deinen Platz freigibt, tippe auf **Push aktivieren** und erlaube die Mitteilungen. Warte auf **Push ist aktiv**. Die Erlaubnis gilt für diese Freigabe bis zu zwölf Stunden. Mit **Push ausschalten** kannst du dich abmelden.
+2. Wähle **Mitspielen** und deinen Namen. Sobald die Spielleitung deinen Platz freigibt, tippe auf **Push aktivieren** und erlaube die Mitteilungen. Warte auf **Push ist aktiv**. Die Versandberechtigung gilt für diese Freigabe höchstens zwölf Stunden und endet spätestens mit dem Browser-Abo. Mit **Push ausschalten** kannst du dich abmelden.
 3. **Alle erinnern** am Spieltisch genügt. Die offene Live-Ansicht bestätigt eine Erinnerung direkt. Wenn diese Bestätigung nach 1,2 Sekunden fehlt, sendet die App für aktivierte Plätze zusätzlich eine Push-Nachricht. „Push versendet“ bedeutet, dass der Push-Dienst die Nachricht angenommen hat. Für „Handy erreicht“ wartet der Spieltisch auf die Rückmeldung der Live-Ansicht.
 4. Tippe auf die Nachricht, um zum eigenen Platz zurückzukehren. Der Spielleiter muss den Spieltisch geöffnet lassen. Die Anzeige hängt von den Benachrichtigungs-, Sperrbildschirm- und Fokuseinstellungen des Handys ab. Bei abgelaufenem Abo kannst du Push erneut aktivieren.
 
@@ -113,7 +119,12 @@ Die App speichert die Eingaben einschließlich der laufenden Runde im lokalen Br
 
 Erst bei der Freigabe und beim Öffnen einer Einladung vermittelt PeerJS die Verbindung. Dabei fallen technische Verbindungsdaten wie IP-Adressen an. Der Schlüssel steht im URL-Fragment hinter dem Rautezeichen und wird beim Seitenabruf nicht an Vercel gesendet. Der aktuelle Spielstand und die eigenen Eingaben laufen über einen verschlüsselten WebRTC-Datenkanal, je nach Netzwerk direkt oder über einen TURN-Server. Das Archiv, frühere Rundenprotokolle und Sicherungen bleiben auf dem Spieltisch. Die verbundenen Handys speichern den erhaltenen Spielstand nicht im lokalen Archiv.
 
-Über **Einstellungen → Exportieren** erhaltet ihr eine JSON-Datei mit den Spielständen und Einstellungen. Sichert sie vor einem Browser- oder Gerätewechsel. Die Datei enthält die eingetragenen Namen im Klartext und gehört nicht ins Repository. **Importieren** prüft die Sicherung und ersetzt die lokalen Daten erst nach Bestätigung.
+Über **Einstellungen → Exportieren** erhaltet ihr eine JSON-Datei mit den Spielständen und Einstellungen. Sichert sie vor einem Browser- oder Gerätewechsel. Die Datei enthält die eingetragenen Namen im Klartext und gehört nicht ins Repository. Über **Einstellungen → [Importieren](docs/sicherung.png)** wählt ihr eine Sicherung bis 16 MiB. Nach der Prüfung seht ihr, wie viele neue Partien enthalten sind.
+
+- **Partien hinzufügen** übernimmt nur neue Partien. Bei gleicher Kennung bleibt der lokale Stand erhalten, auch bei abweichenden Punkten. Die laufende Partie und ihre Freigabe bleiben aktiv.
+- **Ersetzen** tauscht alle lokalen Partien, die Spielvorbereitung und die Darstellung aus und beendet eine laufende Freigabe. Mit **Bisherige Daten sichern** könnt ihr vorab einen Export erstellen. Bei einem Speicherfehler bleibt die aktuelle Ansicht erhalten.
+
+Nutzt pro Browser einen Tab für die Spielleitung. Bei Speicherproblemen könnt ihr die noch offenen Eingaben mit **Jetzt sichern** exportieren. Bei einem Konflikt mit einem anderen Tab sichert zuerst beide Stände getrennt. Prüft vor dem Ersetzen, welche Datei den gewünschten Stand enthält.
 
 Für den Offline-Betrieb öffnet ihr den Produktionsbuild zuerst online über HTTPS oder lokal über die Loopback-Adresse. Nach dem Laden speichert der Service Worker auch die Schriften und Illustrationen. Auf iPhone und iPad lässt sich die App in Safari über „Teilen“ und „Zum Home-Bildschirm“ installieren. Öffnet sie vor der ersten Offline-Partie einmal direkt vom Home-Bildschirm aus.
 
@@ -154,7 +165,7 @@ npm run test:e2e
 npm audit
 ```
 
-Die Browsertests nutzen den gebauten Ordner `dist`. Sie decken Chromium auf dem Desktop und WebKit mit Touch bei 390 × 844 und 820 × 1180 Pixeln ab. Die Live-Tests ersetzen die PeerJS-Vermittlung lokal und nutzen echte WebRTC-Datenkanäle. Links mit der Adresse `127.0.0.1` funktionieren nur auf demselben Gerät. Für eine manuelle [Vorschau des Produktionsbuilds](http://127.0.0.1:4174/) inklusive Offline-Modus genügt nach dem Build folgender Befehl.
+Der [Prüfbericht zu Sicherheit und Bedienung](docs/pruefbericht.md) erläutert die wichtigsten Änderungen und Grenzen der Tests. Die Browsertests nutzen den gebauten Ordner `dist`. Sie decken Chromium auf dem Desktop und WebKit mit Touch bei 390 × 844 und 820 × 1180 Pixeln ab. Die Live-Tests ersetzen die PeerJS-Vermittlung lokal und nutzen echte WebRTC-Datenkanäle. Links mit der Adresse `127.0.0.1` funktionieren nur auf demselben Gerät. Für eine manuelle [Vorschau des Produktionsbuilds](http://127.0.0.1:4174/) inklusive Offline-Modus genügt nach dem Build folgender Befehl.
 
 ```bash
 cd "$HOME/Claudeprojekte/phase10"

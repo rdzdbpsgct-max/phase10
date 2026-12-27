@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import {
   Award,
   ChartSpline,
@@ -32,7 +32,12 @@ import { GameRecap } from './GameRecap'
 import { SeatPush, type HostPhones } from './SeatPush'
 
 type Actions = { game: Match; save: (match: Match) => void }
-type Progress = { unresolved: Set<number>; ready: boolean; showAction: () => void }
+type Progress = {
+  unresolved: Set<number>
+  ready: boolean
+  showAction: () => void
+  showIssues: () => void
+}
 type Inputs = {
   game: Match
   board: Board
@@ -106,7 +111,7 @@ function EntryOverview({
             <button
               key={index}
               className={'entry-person ' + state}
-              aria-label={name + ' – ' + description}
+              aria-description={description}
               title={'Zum Punktefeld von ' + name}
               onClick={() => focusPoints(index)}
             >
@@ -166,6 +171,28 @@ function Fields({ game, board, draft, change, issues, inspect, phones, progress 
     field?.focus({ preventScroll: true })
     field?.scrollIntoView({ block: 'center' })
   }
+  function advance(event: KeyboardEvent<HTMLInputElement>, position: number) {
+    if (!progress || event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    if (event.repeat) return
+    if (progress.ready) {
+      progress.showAction()
+      return
+    }
+
+    // In der angezeigten Reihenfolge weitersuchen, auch über das Listenende hinweg.
+    for (let step = 1; step < rows.length; step++) {
+      const { index } = rows[(position + step) % rows.length]
+      if (!progress.unresolved.has(index)) continue
+      if (draft[index].score !== '') progress.showIssues()
+      focusPoints(index)
+      return
+    }
+
+    // Nur dieses Feld ist offen oder es fehlt noch der Rundensieg.
+    progress.showIssues()
+    event.currentTarget.select()
+  }
   function edit(index: number, score: string) {
     if (!/^\d{0,3}$/.test(score)) return
     change(draft.map((d, i) => (i === index ? { ...d, score: score.replace(/^0+(?=\d)/, '') } : d)))
@@ -197,20 +224,23 @@ function Fields({ game, board, draft, change, issues, inspect, phones, progress 
           <span>Gesamt</span>
         </div>
       )}
-      {rows.map(({ index: i, phase, points, rank, completed }) => {
+      {rows.map(({ index: i, phase, points, rank, completed }, position) => {
         const name = game.players[i]
         const { score, done } = draft[i]
         const leader = detailed && rank === 1 && hasLeader
         return (
           <div key={i} className={leader ? 'score-row leader' : 'score-row'}>
             {inspect ? (
-              <button className="player-name" onClick={() => inspect(i)} aria-label={'Verlauf für ' + name}>
+              <button className="player-name" onClick={() => inspect(i)} title={'Verlauf für ' + name}>
                 <span className="player-face">
                   <Avatar face={game.faces[i]} />
                   {leader && <Crown size={18} fill="currentColor" aria-hidden="true" />}
                 </span>
                 <div>
-                  <strong>{name}</strong>
+                  <strong>
+                    <span className="sr-only">Verlauf für </span>
+                    {name}
+                  </strong>
                   {phones?.bySeat.has(i) && (
                     <Smartphone className="seat-phone" size={15} aria-label="Eigene Eingabe freigegeben" />
                   )}
@@ -258,6 +288,8 @@ function Fields({ game, board, draft, change, issues, inspect, phones, progress 
                 data-seat={i}
                 type="text"
                 inputMode="numeric"
+                enterKeyHint={progress ? (progress.ready ? 'done' : 'next') : undefined}
+                onKeyDown={(event) => advance(event, position)}
                 placeholder="–"
                 value={score}
                 maxLength={3}
@@ -560,7 +592,12 @@ export default function Table({
             <Fields
               game={game}
               board={board}
-              progress={{ unresolved: entry.unresolved, ready: entry.ready, showAction }}
+              progress={{
+                unresolved: entry.unresolved,
+                ready: entry.ready,
+                showAction,
+                showIssues: entry.validate,
+              }}
               phones={share.phones}
               issues={entry.issues}
               inspect={setDetail}
@@ -572,7 +609,14 @@ export default function Table({
                 Markiere ausgelegte Phasen. Wer die letzte Karte abgelegt hat, erhält <b>0 Punkte</b> und
                 automatisch einen Haken.
               </p>
-              <button ref={finish} className="primary" onClick={commit}>
+              <button
+                ref={finish}
+                className="primary"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.repeat) event.preventDefault()
+                }}
+                onClick={commit}
+              >
                 <Check strokeWidth={3} size={20} />
                 Runde abschließen
               </button>
@@ -600,8 +644,9 @@ export default function Table({
             <Trophy size={56} strokeWidth={2} />
             <h1>{game.players[winner]} gewinnt!</h1>
             <p>
-              {modeOf(rules)} · {rounds.length} {rounds.length === 1 ? 'Runde' : 'Runden'} ·{' '}
-              {board.standings[winner].points} Punkte
+              {rules.mode === 'fixed' ? '' : modeOf(rules) + ' · '}
+              {rounds.length} {rounds.length === 1 ? 'Runde' : 'Runden'} · {board.standings[winner].points}{' '}
+              Punkte
             </p>
             <div className="flex flex-wrap gap-3 justify-center mt-6">
               <HostVoice speech={speech} score={score} lastWinner={lastWinner} />
@@ -628,9 +673,10 @@ export default function Table({
                 <button
                   className="podium"
                   key={index}
-                  aria-label={'Verlauf für ' + game.players[index]}
+                  title={'Verlauf für ' + game.players[index]}
                   onClick={() => setDetail(index)}
                 >
+                  <span className="sr-only">Verlauf für Platz </span>
                   <b>{rank}.</b>
                   <Avatar face={game.faces[index]} />
                   <div className="grow">
@@ -665,19 +711,27 @@ export default function Table({
         </Modal>
       )}
       {detail !== null && (
-        <PlayerDetails seat={detail} board={board} game={game} save={save} close={() => setDetail(null)} />
+        <PlayerDetails
+          shared={share.phones?.bySeat.has(detail) ?? false}
+          seat={detail}
+          board={board}
+          game={game}
+          save={save}
+          close={() => setDetail(null)}
+        />
       )}
     </>
   )
 }
 
 function PlayerDetails({
+  shared,
   game,
   save,
   seat,
   board,
   close,
-}: Actions & { seat: number; board: Board; close: () => void }) {
+}: Actions & { shared: boolean; seat: number; board: Board; close: () => void }) {
   const player = game.players[seat]
   const [name, setName] = useState(player)
   const [editing, setEditing] = useState(false)
@@ -710,6 +764,8 @@ function PlayerDetails({
             value={name}
             onChange={(e) => setName(e.target.value)}
             aria-label="Neuer Name"
+            aria-invalid={duplicate}
+            aria-describedby={duplicate ? 'rename-error' : undefined}
             maxLength={32}
           />
           <button type="submit" className="secondary" disabled={!name.trim() || duplicate}>
@@ -717,13 +773,26 @@ function PlayerDetails({
           </button>
         </form>
       ) : (
-        <button className="player-name" aria-label="Name korrigieren" onClick={() => setEditing(true)}>
+        <button
+          className="player-name"
+          aria-label={player + ' – Name korrigieren'}
+          onClick={() => setEditing(true)}
+        >
           <Avatar face={game.faces[seat]} />
           <strong>{player}</strong>
           <Pencil size={16} className="muted" />
         </button>
       )}
-      {editing && duplicate && <p className="error">Dieser Name ist bereits vergeben.</p>}
+      {editing && duplicate && (
+        <p role="alert" id="rename-error" className="error">
+          Dieser Name ist bereits vergeben.
+        </p>
+      )}
+      {editing && shared && (
+        <p className="hint">
+          Bei einer Namensänderung endet die Handy-Freigabe für diesen Platz. Lass das Handy danach erneut zu.
+        </p>
+      )}
       <p className="muted my-4">
         {completed} von {target} Phasen · {points} Punkte · {wins} {wins === 1 ? 'Rundensieg' : 'Rundensiege'}
       </p>

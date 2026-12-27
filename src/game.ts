@@ -174,12 +174,27 @@ function isTimestamp(value: unknown): value is number {
   )
 }
 
+export function isRules(value: unknown): value is Rules {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const { mode, target, joker } = value as Partial<Rules>
+  return (
+    (mode === 'classic' || mode === 'fixed') &&
+    typeof target === 'number' &&
+    Number.isInteger(target) &&
+    target >= 1 &&
+    target <= 10 &&
+    (mode !== 'fixed' || target === 10) &&
+    (joker === 20 || joker === 25)
+  )
+}
+
 export function isGame(value: unknown): value is Game {
   if (!value || typeof value !== 'object') return false
   const { id, created, updated, players, rules, rounds, firstDealer } = value as Partial<Game>
   if (
     typeof id !== 'string' ||
-    !id.trim() ||
+    !id ||
+    id !== id.trim() ||
     !isTimestamp(created) ||
     !isTimestamp(updated) ||
     created > updated ||
@@ -189,13 +204,7 @@ export function isGame(value: unknown): value is Game {
     !Number.isInteger(firstDealer) ||
     firstDealer < 0 ||
     firstDealer >= players.length ||
-    !rules ||
-    (rules.mode !== 'classic' && rules.mode !== 'fixed') ||
-    !Number.isInteger(rules.target) ||
-    rules.target < 1 ||
-    rules.target > 10 ||
-    (rules.mode === 'fixed' && rules.target !== 10) ||
-    (rules.joker !== 20 && rules.joker !== 25) ||
+    !isRules(rules) ||
     !Array.isArray(rounds)
   )
     return false

@@ -200,10 +200,7 @@ export function startSharing(
   function drop(c: DataConnection, reason?: 'denied' | 'full') {
     const guest = guests.get(c)
     if (!guest || !guests.delete(c)) return
-    if (guest.device) {
-      seats.disconnect(guest.device)
-      broadcast()
-    }
+    if (guest.device && seats.disconnect(guest.device)) broadcast()
     if (reason) finish(c, reason)
     else c.close()
     notify()
@@ -219,7 +216,10 @@ export function startSharing(
     guests.set(c, guest)
     // Ältere App-Versionen bleiben über die bisherige Nur-Lese-Verbindung kompatibel.
     const supportsEntry = c.metadata?.entry === true
-    c.on('open', () => send(c, (supportsEntry ? 'challenge2:' : 'challenge:') + nonce))
+    c.on('open', () => {
+      if (stopped || !guests.has(c)) return c.close()
+      send(c, (supportsEntry ? 'challenge2:' : 'challenge:') + nonce)
+    })
     c.on('close', () => drop(c))
     c.on('error', () => drop(c))
     c.on('data', async (data) => {
@@ -527,10 +527,12 @@ export function watch(
                 expectTraffic(35000)
                 report('live', value.score, value.access)
                 const id = access.reminder
+                const hadReminder = lastReminder !== undefined || visibleAck !== undefined
                 visibleAck = undefined
-                if (access.pushId && id === undefined && lastReminder !== undefined)
-                  clearNotice(access.pushId)
-                if (id !== undefined && id !== lastReminder) {
+                if (id === undefined) {
+                  if (access.pushId && hadReminder) clearNotice(access.pushId)
+                  lastReminder = undefined
+                } else if (id !== lastReminder) {
                   const ack = () => {
                     if (current !== peer) return
                     lastReminder = id

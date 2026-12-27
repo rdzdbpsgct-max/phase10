@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import {
   Users,
+  History,
   Layers,
   Dices,
   Shuffle,
@@ -17,17 +18,25 @@ import {
 } from 'lucide-react'
 import { Avatar, CardFan, faceCount, ModeArt } from './art'
 import { Joker, Modal, Radio } from './ui'
-import { id, namesOf, type Setup, type Seat } from './store'
+import { asSetup, id, namesOf, type Match, type Setup, type Seat } from './store'
+import { Groups } from './Archive'
 import './setup-night.css'
 
-type Props = { setup: Setup; change: (setup: Setup) => void; begin: () => void }
+type Props = {
+  setup: Setup
+  games: Match[]
+  saved: boolean
+  change: (setup: Setup) => void
+  begin: () => void
+}
 const modes = [
   ['classic', 'Klassisch', 'Alle 10 Phasen der Reihe nach'],
   ['short', 'Kurzspiel', 'Spielt bis zu eurer Wunschphase'],
   ['fixed', '10 Runden', 'Pro Runde eine neue Phase'],
 ] as const
 
-export default function NewGame({ setup, change, begin }: Props) {
+export default function NewGame({ setup, games, saved, change, begin }: Props) {
+  const [groups, setGroups] = useState(false)
   const { seats, dealer, rules } = setup
   const [avatar, setAvatar] = useState<number | null>(null)
   const [more, setMore] = useState(false)
@@ -140,6 +149,16 @@ export default function NewGame({ setup, change, begin }: Props) {
               </button>
             </div>
           </div>
+          {games.length > 0 && (
+            <button
+              type="button"
+              className="reuse-group"
+              aria-haspopup="dialog"
+              onClick={() => setGroups(true)}
+            >
+              <History size={18} aria-hidden="true" /> Spielgruppe übernehmen
+            </button>
+          )}
           <div className="sr-only" aria-live="polite" aria-atomic="true">
             <span key={draw}>
               Platz {dealer + 1} gibt Karten. Platz {starter + 1} fängt an.
@@ -197,6 +216,7 @@ export default function NewGame({ setup, change, begin }: Props) {
                     onChange={(e) => update(i, { name: e.target.value })}
                     maxLength={32}
                     autoComplete="off"
+                    enterKeyHint={i + 1 < seats.length ? 'next' : 'done'}
                     autoCapitalize="words"
                     onFocus={(e) => e.target.select()}
                     onKeyDown={(e) => {
@@ -355,7 +375,7 @@ export default function NewGame({ setup, change, begin }: Props) {
           <button
             type="button"
             className="text-btn"
-            aria-label="Spielmodus ändern"
+            title="Spielmodus ändern"
             onClick={() => choices.current?.scrollIntoView({ block: 'center' })}
           >
             <span>
@@ -370,10 +390,26 @@ export default function NewGame({ setup, change, begin }: Props) {
           </button>
         </div>
       </form>
-      <div className="storage-note">
-        <ShieldCheck size={17} />
-        Spielstände werden auf diesem Gerät gespeichert
-      </div>
+      {saved && (
+        <div className="storage-note">
+          <ShieldCheck size={17} />
+          Spielstände werden auf diesem Gerät gespeichert
+        </div>
+      )}
+      {groups && (
+        <Groups
+          games={games}
+          close={() => setGroups(false)}
+          pick={(game) => {
+            const next = asSetup(game)
+            target.current = next.rules.target === 10 ? 5 : next.rules.target
+            change(next)
+            setGroups(false)
+            setMix(mix + 1)
+            requestAnimationFrame(() => list.current?.scrollIntoView({ block: 'nearest' }))
+          }}
+        />
+      )}
       {avatar !== null && (
         <Modal title="Spieler anpassen" close={() => setAvatar(null)}>
           <p className="muted break-words">{names[avatar]}</p>

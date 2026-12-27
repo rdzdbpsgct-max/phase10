@@ -6,7 +6,7 @@ Deutschsprachige Offline-PWA für das gemeinsame Punktezählen am Tisch. [GitHub
 
 - Node 24, React, TypeScript strict, Vite, Tailwind CSS. Lokaler Spielbetrieb und QR-Freigabe bleiben unabhängig von der optionalen Push-Funktion.
 - `src/game.ts` berechnet Punkte, Phasen, Ränge, Geber und Stechen ausschließlich aus dem Rundenprotokoll.
-- `src/store.ts` validiert Speicherstand und Import. `src/App.tsx` koordiniert Archiv, Sicherungen und Navigation.
+- `src/store.ts` validiert Speicherstand und Import. `src/useArchive.ts` steuert Schreibvorgänge und Tab-Abgleich. `src/Archive.tsx` zeigt Partien, Gruppen und Statistik. `src/Preferences.tsx` bietet die Importvorschau, `src/App.tsx` koordiniert den Wechsel.
 - `src/Setup.tsx` verwaltet Sitzfolge und Modus. `src/Table.tsx` verwaltet Runden, Korrekturen und persönliche Verläufe.
 - `src/TableMode.tsx` zeigt den Tischmodus aus `LiveScore`. Nur die Spielleitung übergibt die Aktionen für `src/QuickScore.tsx`. `src/tableOrder.ts` ermittelt den nächsten aktiven Sitz im Uhrzeigersinn. Ansagen verwenden ausschließlich lokale deutsche Stimmen.
 - `src/App.tsx` hält die Sprachausgabe der Spielleitung aus `src/Announce.tsx` über alle Ansichten hinweg. Nur ein gültiger Abschluss in `Table.commit` startet sie automatisch. `src/roundAnnouncement.ts` verwendet den neu gewerteten Stand und den aktiven Null-Sitz. Kein Auslösen durch Laden oder Korrigieren.
@@ -57,6 +57,8 @@ GitHub- und Vercel-Ablauf stehen im README. Keine automatische Veröffentlichung
 - `roundIssues` prüft die Wertung beim Eingeben, Korrigieren und Einlesen. Beim Stechen zählen nur aktive Sitze für die Pflichtangaben und die genau eine Null. Inaktive Sitze tragen 0 Punkte ohne Haken.
 - Die Spielleiterübersicht in `Table.tsx` leitet den Status aus den Restpunkten und `roundIssues` ab. Auch bei einer fehlenden Null können alle Felder befüllt sein. Der Abschlusshinweis darf nur bei fehlerfreier Runde erscheinen.
 - Die klassische Jokerwertung beträgt 25 Punkte. Für andere Ausgaben kann vor dem Start 20 gewählt werden.
+- Import bis 16 MiB. Erst nach erfolgreichem Schreiben übernehmen. Beim Hinzufügen eindeutige Partie-IDs vergleichen und bestehende Spiele einschließlich Entwürfen unverändert lassen. Nur beim Ersetzen die aktuelle Freigabe beenden. Nach einer Namensänderung den betroffenen Sitz erneut freigeben.
+- `tests/accessibility.spec.ts` prüft Hauptansichten mit axe-core sowie die Tastatur-Rückkehr aus Dialogen. Nach Änderungen an Text und zugänglichem Namen die Tastatur- und Live-Tests mitprüfen.
 - Bei Speicheränderungen Migration für `spielblock-v1` vorsehen. Keine echten Namen, Sicherungen, Zugangsdaten oder Vercel-IDs einchecken.
 - Auf WebKit brauchen die Spielereingaben eine explizit schrumpfbare Grid-Spalte. Alle Änderungen bei 390 und 820 Pixel Breite sowie im hellen und dunklen Modus prüfen.
 - Vor Browser-Tests neu bauen. Playwright nutzt lokal eine bereits laufende Vorschau auf Port 4174. Vite erlaubt standardmäßig pro Projekt eine Vorschau.

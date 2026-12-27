@@ -126,7 +126,7 @@ test('Vor dem Spiel testen, bei stummer Vorschau die Standardwerte zurückholen 
   page,
 }) => {
   await tap(page, 'Einstellungen')
-  await tap(page, 'Sprachansagen')
+  await page.getByRole('button', { name: /^Sprachansagen Stimme, Inhalte/ }).click()
   const dialog = page.getByRole('dialog', { name: 'Sprachansagen' })
   const volume = dialog.getByRole('slider', { name: 'Lautstärke' })
   await tap(dialog, 'Testansage abspielen')
