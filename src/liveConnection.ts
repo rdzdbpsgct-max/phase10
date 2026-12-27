@@ -1,5 +1,13 @@
 import type { DataConnection, Peer } from 'peerjs'
 import { isLiveScore, type LiveScore } from './liveScore'
+import type { PlayerEntry } from './liveEntry'
+import {
+  LiveSeats,
+  isPlayerAccess,
+  type Assignment,
+  type PlayerAccess,
+  type PlayerRequest,
+} from './liveSeats'
 
 export const maxViewers = 8
 export type Invitation = { host: string; secret: string }
@@ -7,6 +15,7 @@ export type HostState = {
   status: 'connecting' | 'online' | 'interrupted' | 'failed'
   count: number
   link: string
+  seats: Assignment[]
 }
 export type WatchState = 'connecting' | 'live' | 'interrupted' | 'unavailable' | 'ended' | 'denied' | 'full'
 const label = 'phase10-spectator-v1'
@@ -46,9 +55,34 @@ function finish(channel: DataConnection, reason: 'denied' | 'ended' | 'full') {
   setTimeout(() => channel.close(), 200)
 }
 
-type Guest = { state: 'waiting' | 'checking' | 'ready'; deadline: number }
+type Guest = {
+  state: 'waiting' | 'checking' | 'ready'
+  deadline: number
+  device?: string
+  savedVersion?: number
+  error?: string
+}
 
-export function startSharing(score: LiveScore, report: (state: HostState) => void) {
+// Pro Tab und Freigabe. Die Kennung steht weder im Link noch im Spielarchiv.
+function deviceId(host: string) {
+  const key = 'phase10-device-' + host
+  const fresh = randomHex()
+  try {
+    const previous = sessionStorage.getItem(key)
+    if (previous && /^[a-f0-9]{32}$/.test(previous)) return previous
+    sessionStorage.setItem(key, fresh)
+  } catch {
+    /* Ohne Sitzungsspeicher reicht die Kennung bis zum Neuladen. */
+  }
+  return fresh
+}
+
+export function startSharing(
+  score: LiveScore,
+  report: (state: HostState) => void,
+  apply: (seat: number, entry: PlayerEntry) => void,
+) {
+  const seats = new LiveSeats(score)
   const host = randomId()
   const secret = randomHex()
   const link = location.origin + location.pathname + '#live=' + host + '.' + secret
@@ -62,11 +96,52 @@ export function startSharing(score: LiveScore, report: (state: HostState) => voi
   const guests = new Map<DataConnection, Guest>()
   const count = () => Array.from(guests.values()).filter((g) => g.state === 'ready').length
   function notify() {
-    if (!stopped) report({ status, count: count(), link: status === 'online' ? link : '' })
+    if (!stopped)
+      report({ status, count: count(), link: status === 'online' ? link : '', seats: seats.list() })
+  }
+
+  function push(c: DataConnection, guest: Guest) {
+    if (guest.state !== 'ready' || stopped) return
+    if (!guest.device) return send(c, 'score:' + snapshot)
+    const access = seats.access(guest.device)
+    access.saved = guest.savedVersion === access.version && access.version !== 0
+    access.error = guest.error ?? null
+    send(c, 'table:{"score":' + snapshot + ',"access":' + JSON.stringify(access) + '}')
+  }
+  function broadcast() {
+    for (const [c, guest] of guests) push(c, guest)
+  }
+  function handle(c: DataConnection, guest: Guest, data: string) {
+    if (!guest.device || data.length > 512 || !data.startsWith('player:')) return drop(c, 'denied')
+    let input: unknown
+    try {
+      input = JSON.parse(data.slice(7))
+    } catch {
+      return drop(c, 'denied')
+    }
+    const result = seats.receive(guest.device, input)
+    guest.error = undefined
+    guest.savedVersion = undefined
+    if (result.kind === 'error') {
+      guest.error = result.error
+      push(c, guest)
+    } else if (result.kind === 'save') {
+      apply(result.seat, result.entry)
+      guest.savedVersion = seats.access(guest.device).version
+      push(c, guest)
+    } else {
+      broadcast()
+      notify()
+    }
   }
 
   function drop(c: DataConnection, reason?: 'denied' | 'full') {
-    if (!guests.delete(c)) return
+    const guest = guests.get(c)
+    if (!guest || !guests.delete(c)) return
+    if (guest.device) {
+      seats.disconnect(guest.device)
+      broadcast()
+    }
     if (reason) finish(c, reason)
     else c.close()
     notify()
@@ -80,7 +155,9 @@ export function startSharing(score: LiveScore, report: (state: HostState) => voi
     const nonce = randomHex()
     const guest: Guest = { state: 'waiting', deadline: Date.now() + 20000 }
     guests.set(c, guest)
-    c.on('open', () => send(c, 'challenge:' + nonce))
+    // Ältere App-Versionen bleiben über die bisherige Nur-Lese-Verbindung kompatibel.
+    const supportsEntry = c.metadata?.entry === true
+    c.on('open', () => send(c, (supportsEntry ? 'challenge2:' : 'challenge:') + nonce))
     c.on('close', () => drop(c))
     c.on('error', () => drop(c))
     c.on('data', async (data) => {
@@ -89,19 +166,35 @@ export function startSharing(score: LiveScore, report: (state: HostState) => voi
         guest.deadline = Date.now() + 45000
         return
       }
-      // Es gibt keinen Nachrichtentyp, der Eingaben oder Änderungen zulässt.
-      if (guest.state !== 'waiting' || typeof data !== 'string' || !/^proof:[a-zA-Z0-9+/]{43}=$/.test(data))
-        return drop(c, 'denied')
+      if (guest.state === 'ready' && typeof data === 'string') return handle(c, guest, data)
+      if (guest.state !== 'waiting' || typeof data !== 'string' || data.length > 100) return drop(c, 'denied')
+      const proofParts = /^proof:([a-zA-Z0-9+/]{43}=)(?:\.([a-f0-9]{32}))?$/.exec(data)
+      if (!proofParts || supportsEntry !== !!proofParts[2]) return drop(c, 'denied')
+      const device = proofParts[2]
       guest.state = 'checking'
       try {
-        const proof = Uint8Array.from(atob(data.slice(6)), (char) => char.charCodeAt(0))
-        const ok = await crypto.subtle.verify('HMAC', key, proof, challenge(host, c.peer, nonce))
+        const proof = Uint8Array.from(atob(proofParts[1]), (char) => char.charCodeAt(0))
+        const ok = await crypto.subtle.verify(
+          'HMAC',
+          key,
+          proof,
+          challenge(host, c.peer, nonce + (device ?? '')),
+        )
         if (stopped || !guests.has(c)) return
         if (!ok) return drop(c, 'denied')
+        if (device) {
+          for (const [previous, other] of guests) {
+            if (other.device === device) {
+              guests.delete(previous)
+              finish(previous, 'ended')
+            }
+          }
+        }
         if (count() >= maxViewers) return drop(c, 'full')
         guest.state = 'ready'
         guest.deadline = Date.now() + 45000
-        send(c, 'score:' + snapshot)
+        guest.device = device
+        push(c, guest)
         notify()
       } catch {
         drop(c, 'denied')
@@ -131,7 +224,7 @@ export function startSharing(score: LiveScore, report: (state: HostState) => voi
   function failed() {
     if (stopped) return
     stop()
-    report({ status: 'failed', link: '', count: 0 })
+    report({ status: 'failed', link: '', count: 0, seats: [] })
   }
   async function connect() {
     try {
@@ -180,18 +273,42 @@ export function startSharing(score: LiveScore, report: (state: HostState) => voi
   }
   return {
     stop,
-    update(next: LiveScore) {
+    decide(id: number, allow: boolean) {
+      if (stopped) return
+      const revoke = seats.list().find((a) => a.id === id)?.approved
+      const device = seats.decide(id, allow)
+      if (!device) return
+      for (const guest of guests.values()) {
+        if (guest.device === device)
+          guest.error = allow
+            ? undefined
+            : revoke
+              ? 'Der Spielleiter hat deinen Zugriff beendet. Du kannst weiter zuschauen.'
+              : 'Der Spielleiter hat die Anfrage abgelehnt. Du kannst einen anderen Platz wählen.'
+      }
+      broadcast()
+      notify()
+    },
+    update(next: LiveScore, historyChanged: boolean) {
       if (stopped) return
       const text = JSON.stringify(next)
-      if (text === snapshot) return
+      if (text === snapshot && !historyChanged) return
+      seats.update(next, historyChanged)
+      if (historyChanged) for (const guest of guests.values()) guest.error = undefined
       snapshot = text
-      for (const [c, guest] of guests) if (guest.state === 'ready') send(c, 'score:' + snapshot)
+      broadcast()
+      if (historyChanged) notify()
     },
   }
 }
 
-export function watch(invitation: Invitation, report: (status: WatchState, score?: LiveScore) => void) {
+export function watch(
+  invitation: Invitation,
+  report: (status: WatchState, score?: LiveScore, access?: PlayerAccess) => void,
+) {
   const { host, secret } = invitation
+  const device = deviceId(host)
+  let channel: DataConnection | undefined
   let stopped = false
   let peer: Peer | undefined
   let deadline: number | undefined
@@ -200,6 +317,7 @@ export function watch(invitation: Invitation, report: (status: WatchState, score
   function disconnect() {
     const current = peer
     peer = undefined
+    channel = undefined
     clearTimeout(deadline)
     clearTimeout(retry)
     current?.destroy()
@@ -248,7 +366,12 @@ export function watch(invitation: Invitation, report: (status: WatchState, score
       })
       current.on('open', () => {
         if (current !== peer) return
-        const c = current.connect(host, { label, serialization: 'raw', reliable: true })
+        const c = current.connect(host, {
+          label,
+          serialization: 'raw',
+          reliable: true,
+          metadata: { entry: true },
+        })
         c.on('error', lost)
         c.on('close', lost)
         let answered = false
@@ -261,11 +384,34 @@ export function watch(invitation: Invitation, report: (status: WatchState, score
             return
           }
           try {
-            if (!answered && /^challenge:[a-f0-9]{32}$/.test(data)) {
+            if (!answered && /^challenge2?:[a-f0-9]{32}$/.test(data)) {
               answered = true
-              const signed = await crypto.subtle.sign('HMAC', key, challenge(host, guest, data.slice(10)))
-              if (current === peer) send(c, 'proof:' + btoa(String.fromCharCode(...new Uint8Array(signed))))
+              const supportsEntry = data.startsWith('challenge2:')
+              const nonce = data.slice(data.indexOf(':') + 1)
+              const signed = await crypto.subtle.sign(
+                'HMAC',
+                key,
+                challenge(host, guest, nonce + (supportsEntry ? device : '')),
+              )
+              if (current === peer)
+                send(
+                  c,
+                  'proof:' +
+                    btoa(String.fromCharCode(...new Uint8Array(signed))) +
+                    (supportsEntry ? '.' + device : ''),
+                )
               return
+            }
+            if (answered && data.startsWith('table:') && data.length <= 256 * 1024) {
+              const value = JSON.parse(data.slice(6))
+              if (isLiveScore(value?.score) && isPlayerAccess(value.access, value.score)) {
+                attempts = 0
+                connected = true
+                channel = c
+                expectTraffic(35000)
+                report('live', value.score, value.access)
+                return
+              }
             }
             if (answered && data.startsWith('score:') && data.length <= 256 * 1024) {
               const value: unknown = JSON.parse(data.slice(6))
@@ -289,5 +435,12 @@ export function watch(invitation: Invitation, report: (status: WatchState, score
   }
   if (!navigator.onLine || !window.RTCPeerConnection || !crypto.subtle) end('unavailable')
   else void connect()
-  return stop
+  return {
+    stop,
+    submit(request: PlayerRequest) {
+      if (stopped || !channel?.open) return false
+      send(channel, 'player:' + JSON.stringify(request))
+      return true
+    },
+  }
 }

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   Check,
@@ -16,11 +17,15 @@ import {
   Sun,
   Trophy,
   Users,
+  Smartphone,
+  X,
   WifiOff,
 } from 'lucide-react'
 import { Avatar, Brand } from './art'
 import { Example, phases } from './Rules'
 import { Modal } from './ui'
+import { PlayerPanel } from './LivePlayer'
+import type { PlayerRequest, PlayerAccess, Assignment } from './liveSeats'
 import { modeOf, type Match } from './store'
 import { liveScore, type LiveScore } from './liveScore'
 import {
@@ -32,7 +37,7 @@ import {
   type WatchState,
 } from './liveConnection'
 
-const connecting: HostState = { status: 'connecting', count: 0, link: '' }
+const connecting: HostState = { status: 'connecting', count: 0, link: '', seats: [] }
 
 function Invite({ link }: { link: string }) {
   const [copy, setCopy] = useState<'ready' | 'copied' | 'select'>('ready')
@@ -56,7 +61,7 @@ function Invite({ link }: { link: string }) {
   }
   return (
     <>
-      <p className="muted">Scanne den Code mit deiner Handykamera, um live mitzulesen.</p>
+      <p className="muted">Scanne den Code, um mitzuspielen oder zuzuschauen.</p>
       <QRCodeSVG
         className="invite-qr"
         role="img"
@@ -130,18 +135,64 @@ function useScreenAwake(enabled: boolean, setMode: (value: ScreenMode) => void) 
   }, [enabled, setMode])
 }
 
+type Decide = (id: number, allow: boolean) => void
+function Assignments({ items, game, decide }: { items: Assignment[]; game: Match; decide: Decide }) {
+  if (!items.length) return null
+  const pending = !items[0].approved
+  return (
+    <section
+      className={pending ? 'join-queue' : 'joined-list'}
+      aria-label={pending ? 'Anfragen zum Mitspielen' : 'Freigegebene Spieler'}
+    >
+      <h3>{pending ? 'Anfrage zum Mitspielen' : 'Eigene Eingabe erlaubt'}</h3>
+      {pending && <small>Vergleiche die Nummer mit dem Handy des Spielers.</small>}
+      {items.map(({ id, seat, code }) => {
+        const name = game.players[seat]
+        return (
+          <div key={id} className="seat-decision">
+            <div className="seat-name">
+              <Avatar face={game.faces[seat]} />
+              <strong>{name}</strong>
+              {pending && <b className="pair-code">{code}</b>}
+            </div>
+            <div className="seat-actions">
+              <button
+                className="text-btn"
+                aria-label={pending ? name + ' ablehnen' : 'Zugriff für ' + name + ' entziehen'}
+                onClick={() => decide(id, false)}
+              >
+                <X size={16} />
+                {pending ? 'Ablehnen' : 'Entziehen'}
+              </button>
+              {pending && (
+                <button className="primary" aria-label={name + ' zulassen'} onClick={() => decide(id, true)}>
+                  <Check size={18} />
+                  Zulassen
+                </button>
+              )}
+            </div>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 // Der Tisch bleibt beim Nachlesen der Regeln montiert. Beim Partiewechsel
 // beendet React über den neuen Key die bisherige Freigabe.
-export function useSharing(game: Match) {
+export function useSharing(game: Match, save: (game: Match) => void) {
   const [state, setState] = useState<HostState | null>(null)
   const [open, setOpen] = useState(false)
   const [awake, setAwake] = useState<ScreenMode>('off')
   useScreenAwake(awake === 'on' && state !== null && state.status !== 'failed', setAwake)
   const session = useRef<ReturnType<typeof startSharing> | null>(null)
-  useEffect(() => {
-    session.current?.update(liveScore(game))
-  }, [game])
-  useEffect(
+  const latest = useRef({ game, save })
+  useLayoutEffect(() => {
+    const previous = latest.current.game
+    latest.current = { game, save }
+    if (previous !== game) session.current?.update(liveScore(game), previous.rounds !== game.rounds)
+  }, [game, save])
+  useLayoutEffect(
     () => () => {
       session.current?.stop()
       session.current = null
@@ -151,7 +202,14 @@ export function useSharing(game: Match) {
   function start() {
     session.current?.stop()
     setState(connecting)
-    session.current = startSharing(liveScore(game), setState)
+    session.current = startSharing(liveScore(game), setState, (seat, entry) => {
+      // Zwei gleichzeitig sendende Handys müssen jeweils den aktuellen Entwurf sehen.
+      const current = latest.current
+      const draft = current.game.draft.map((field, index) =>
+        index === seat ? { done: entry.done, score: entry.score === null ? '' : String(entry.score) } : field,
+      )
+      flushSync(() => current.save({ ...current.game, draft }))
+    })
   }
   function stop() {
     session.current?.stop()
@@ -162,7 +220,11 @@ export function useSharing(game: Match) {
   }
   const online = state?.status === 'online'
   const failed = state?.status === 'failed'
-  return (
+  const decide: Decide = (id, allow) => session.current?.decide(id, allow)
+  const pending = state?.seats.filter((a) => !a.approved) ?? []
+  const approved = state?.seats.filter((a) => a.approved) ?? []
+  const requests = pending.length ? <Assignments game={game} items={pending} decide={decide} /> : null
+  const controls = (
     <>
       <button
         className={'secondary share-button' + (online ? ' online' : failed ? ' failed' : '')}
@@ -186,12 +248,13 @@ export function useSharing(game: Match) {
       </button>
       {open && state && (
         <Modal title="Spielstand teilen" close={() => setOpen(false)}>
+          {requests}
           {online ? (
             <>
               <Invite link={state.link} />
               <div className="spectator-total" role="status">
                 <Users size={19} />
-                {state.count} von {maxViewers} Zuschauern verbunden
+                {state.count} von {maxViewers} Geräten verbunden
               </div>
             </>
           ) : failed ? (
@@ -213,11 +276,12 @@ export function useSharing(game: Match) {
                 : 'QR-Code wird vorbereitet …'}
             </div>
           )}
+          <Assignments items={approved} game={game} decide={decide} />
           {online && (
             <>
               <p className="muted share-note">
-                Alle mit dem Link sehen Namen, Phasen und Punkte dieser Partie. Nur du kannst sie ändern. Lass
-                den Spieltisch online und im Vordergrund.
+                Alle mit dem Link sehen den Spielstand. Wer „Mitspielen“ wählt, braucht deine Zustimmung für
+                den eigenen Platz. Nur du schließt die Runde ab. Lass den Spieltisch geöffnet.
               </p>
               {navigator.wakeLock && (
                 <label className="stay-awake">
@@ -251,6 +315,7 @@ export function useSharing(game: Match) {
       )}
     </>
   )
+  return { controls, requests: open ? null : requests, playing: approved.map((a) => a.seat) }
 }
 
 const messages: Record<Exclude<WatchState, 'live'>, [string, string]> = {
@@ -265,7 +330,16 @@ const messages: Record<Exclude<WatchState, 'live'>, [string, string]> = {
   ],
 }
 
-function ReadOnlyBoard({ score }: { score: LiveScore }) {
+function SharedBoard({
+  score,
+  access,
+  submit,
+}: {
+  score: LiveScore
+  access?: PlayerAccess
+  submit: (request: PlayerRequest) => boolean
+}) {
+  const me = access?.assignment?.approved ? access.assignment.seat : null
   const [example, setExample] = useState<number | null>(null)
   const { round, rules, tiebreak, rows, winner } = score
   const winnerName = rows.find((row) => row.index === winner)?.name
@@ -282,6 +356,7 @@ function ReadOnlyBoard({ score }: { score: LiveScore }) {
           </p>
         </div>
       </div>
+      {access && !winnerName && <PlayerPanel score={score} access={access} submit={submit} />}
       <section className="panel watch-panel">
         <div className="section-title">
           <h2>
@@ -289,8 +364,17 @@ function ReadOnlyBoard({ score }: { score: LiveScore }) {
             {winnerName ? 'Endstand' : 'Spielstand'}
           </h2>
           <span className="watch-hint">
-            <Eye size={16} />
-            Nur Ansicht
+            {me === null ? (
+              <>
+                <Eye size={16} />
+                Nur Ansicht
+              </>
+            ) : (
+              <>
+                <Smartphone size={16} />
+                Mitspieler
+              </>
+            )}
           </span>
         </div>
         {rows.map((row) => {
@@ -304,6 +388,7 @@ function ReadOnlyBoard({ score }: { score: LiveScore }) {
                 </span>
                 <div>
                   <strong>{row.name}</strong>
+                  {me === row.index && <b className="my-seat">Du</b>}
                   <small>
                     <span>{row.rank}. Platz</span>
                     {row.dealer && !winnerName && ' · Gibt Karten'}
@@ -367,6 +452,8 @@ export function Spectator({ hash }: { hash: string }) {
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<WatchState>('connecting')
   const [score, setScore] = useState<LiveScore | null>(null)
+  const [access, setAccess] = useState<PlayerAccess>()
+  const connection = useRef<ReturnType<typeof watch> | null>(null)
   useEffect(() => {
     const invite = parseInvitation(hash)
     if (!invite) {
@@ -374,11 +461,17 @@ export function Spectator({ hash }: { hash: string }) {
       return
     }
     setStatus('connecting')
-    return watch(invite, (state, update) => {
+    const viewer = watch(invite, (state, update, permissions) => {
+      setAccess(permissions)
       setStatus(state)
       if (update) setScore(update)
       if (state === 'denied' || state === 'ended' || state === 'full') setScore(null)
     })
+    connection.current = viewer
+    return () => {
+      viewer.stop()
+      connection.current = null
+    }
   }, [hash, attempt])
   const active = status === 'live'
   const waiting = status === 'connecting' || status === 'interrupted'
@@ -424,7 +517,13 @@ export function Spectator({ hash }: { hash: string }) {
             )}
           </section>
         )}
-        {score && <ReadOnlyBoard score={score} />}
+        {score && (
+          <SharedBoard
+            score={score}
+            access={active ? access : undefined}
+            submit={(request) => connection.current?.submit(request) ?? false}
+          />
+        )}
         <a className="leave-watch" href={location.pathname}>
           Zum eigenen Spieltisch
         </a>

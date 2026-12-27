@@ -1,0 +1,69 @@
+/* Sitzwahl und Platzfreigabe */
+.join-queue,.joined-list,.join-offer,.join-wait,.panel.my-entry {
+  border-radius:18px; border:1px solid color-mix(in srgb,var(--blue) 34%,var(--line));
+  background:color-mix(in srgb,var(--blue) 7%,var(--panel));
+  padding:18px 22px; margin-bottom:18px; overflow-wrap:anywhere;
+}
+.join-queue { border-color:color-mix(in srgb,var(--gold) 55%,var(--line)); background:color-mix(in srgb,var(--gold) 6%,var(--panel)); }
+.join-queue > small { margin-top:5px; }
+.seat-decision,.join-wait,.join-offer,.my-heading,.seat-name,.seat-actions,.pick-seat,.entry-message {
+  display:flex; align-items:center; gap:12px;
+}
+.join-offer,.my-heading,.seat-decision,.join-wait { justify-content:space-between; }
+.join-offer .primary,.my-heading button,.seat-actions { flex:none; }
+.join-offer strong,.join-wait strong,.my-heading strong { font-size:19px; line-height:1.28; }
+.join-offer small,.join-wait small,.my-heading small { margin-top:4px; }
+.seat-decision { border-top:1px solid var(--border); padding-top:11px; margin-top:12px; }
+.seat-name { min-width:0; gap:10px; }
+.seat-actions .primary { min-height:44px; padding:10px 14px; }
+.seat-actions .text-btn { color:var(--bad); padding-inline:5px; }
+.pair-code { font-size:19px; font-variant-numeric:tabular-nums; color:var(--blue); letter-spacing:.11em; border-radius:9px; background:var(--field); padding:7px 10px 7px 12px; flex:none; }
+.join-wait .pair-code { font-size:24px; }
+.join-wait .text-btn { flex:none; }
+.dialog-content .join-queue,.dialog-content .joined-list { padding:14px; }
+.dialog-content .join-queue .seat-decision { flex-direction:column; align-items:stretch; }
+.dialog-content .seat-actions { justify-content:space-between; }
+.dialog-content .seat-name .pair-code { margin-left:auto; }
+.dialog-content .joined-list .seat-name svg { width:28px; height:28px; }
+.seat-phone { display:inline; color:var(--good); vertical-align:middle; margin-left:5px; }
+.pick-seat { text-align:left; border-top:1px solid var(--line); padding-block:11px; min-height:59px; width:100%; }
+.pick-seat strong { flex:1; min-width:0; }
+.pick-seat:not(:disabled)>svg:last-child { color:var(--blue); }
+.pick-seat:disabled { opacity:.64; }
+
+/* Eigener Eintrag */
+.my-seat { color:var(--good); font-size:13px; margin-left:7px; }
+.my-heading .text-btn { color:var(--blue); }
+.my-inputs { display:grid; grid-template-columns:minmax(0,200px) auto auto; align-items:end; gap:16px; margin-top:14px; }
+.my-inputs small { margin-bottom:4px; font-weight:550; }
+.my-inputs .points input { min-width:0; height:46px; }
+.my-inputs .done { min-height:48px; }
+.my-inputs .primary:disabled { opacity:.6; }
+.entry-message { margin-top:12px; gap:7px; }
+.entry-message.confirmed { color:var(--good); font-weight:550; }
+.my-entry .error { margin-bottom:0; }
+@media(max-width:760px) {
+  .join-queue,.joined-list,.join-offer,.join-wait,.panel.my-entry { padding:15px; margin-bottom:14px; border-radius:16px; }
+  .join-queue>.seat-decision { flex-direction:column; align-items:stretch; }
+  .seat-name .pair-code { margin-left:auto; }
+  .seat-actions { justify-content:space-between; }
+  .join-offer,.my-heading { gap:8px; }
+  .join-offer strong,.join-wait strong,.my-heading strong { font-size:17px; }
+  .join-offer small,.my-heading small,.entry-message { font-size:13px; }
+  .join-offer .primary { font-size:15px; padding-inline:13px; gap:6px; }
+  .join-wait { display:grid; grid-template-columns:1fr auto; gap:6px 12px; }
+  .join-wait .text-btn { grid-column:1 / -1; margin-bottom:-5px; }
+  .my-heading .seat-name { gap:7px; }
+  .my-inputs { grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:12px; margin-top:9px; }
+  .my-inputs .primary { grid-column:1/-1; }
+  .my-inputs .done { gap:7px; }
+  .entry-message { align-items:flex-start; }
+  .entry-message svg { margin-top:1px; }
+}
+@media(max-width:374px) {
+  .join-offer,.my-heading { flex-wrap:wrap; }
+  .join-offer .primary { width:100%; }
+  .my-heading .text-btn { min-height:38px; }
+  .my-inputs .done { font-size:14px; }
+  .dialog-content .joined-list .seat-decision { align-items:stretch; flex-direction:column; }
+}

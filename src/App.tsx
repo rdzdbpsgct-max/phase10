@@ -270,9 +270,14 @@ function Preferences({
           </p>
           <h3 className="mt-6">Live teilen</h3>
           <p className="muted mt-2">
-            Für Zuschauer braucht ihr Internet. PeerJS vermittelt die Verbindung. Über WebRTC sehen Gäste mit
-            eurem Link den aktuellen Spielstand inklusive laufender Eingaben. Das Archiv bleibt auf deinem
-            Gerät. Beim Wechsel der Partie endet die Freigabe.
+            Alle mit dem QR-Link sehen den Spielstand. Für eigene Eingaben wählen sie „Mitspielen“ und ihren
+            Namen. Vergleiche die Nummer auf beiden Geräten und bestätige mit „Zulassen“. Nur du kannst die
+            Runde abschließen. Unter „Live“ kannst du einzelne Freigaben entziehen.
+          </p>
+          <p className="muted mt-2">
+            Die Live-Verbindung benötigt Internet. PeerJS vermittelt die Geräte, WebRTC überträgt den
+            Spielstand und die Eingaben. Das Archiv bleibt auf deinem Gerät. Beim Wechsel der Partie endet die
+            Freigabe.
           </p>
           <a className="mt-4" href="/lizenzen.txt" target="_blank" rel="noreferrer">
             Lizenzen der verwendeten Software

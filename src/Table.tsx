@@ -12,6 +12,7 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Smartphone,
   Trophy,
   Undo2,
 } from 'lucide-react'
@@ -31,6 +32,7 @@ type Inputs = {
   detailed?: boolean
   issues: RoundIssue[]
   inspect?: (index: number) => void
+  playing?: number[]
 }
 function asDraft(round: Round): Draft {
   return round.map(({ points, done }) => ({ score: String(points), done }))
@@ -58,7 +60,7 @@ function useRoundEntry(board: Board, draft: Draft) {
   }
 }
 
-function Fields({ game, board, draft, change, detailed, issues, inspect }: Inputs) {
+function Fields({ game, board, draft, change, detailed, issues, inspect, playing }: Inputs) {
   const [counter, setCounter] = useState<number | null>(null)
   const [example, setExample] = useState<number | null>(null)
   const alertId = useId()
@@ -109,6 +111,9 @@ function Fields({ game, board, draft, change, detailed, issues, inspect }: Input
                 </span>
                 <div>
                   <strong>{name}</strong>
+                  {playing?.includes(i) && (
+                    <Smartphone className="seat-phone" size={15} aria-label="Eigene Eingabe freigegeben" />
+                  )}
                   <small>
                     <span>{rank}. Platz</span>
                     {board.dealer === i && ' · Gibt Karten'}
@@ -352,7 +357,7 @@ export default function Table({
   another,
   replay,
 }: Actions & { visible: boolean; another: () => void; replay: () => void }) {
-  const share = useSharing(game)
+  const share = useSharing(game, save)
   const board = evaluate(game)
   const { winner, tiebreak } = board
   const entry = useRoundEntry(board, game.draft)
@@ -385,10 +390,11 @@ export default function Table({
               </p>
             </div>
             <div className="game-actions">
-              {share}
+              {share.controls}
               {action}
             </div>
           </div>
+          {share.requests}
           {tiebreak && (
             <p className="panel mb-4">
               Gleichstand! Nur die punktgleichen Besten spielen Phase {rules.target} erneut. Wer zuerst die
@@ -418,6 +424,7 @@ export default function Table({
               game={game}
               board={board}
               detailed
+              playing={share.playing}
               issues={entry.issues}
               inspect={setDetail}
               draft={game.draft}
@@ -445,7 +452,7 @@ export default function Table({
               {board.standings[winner].points} Punkte
             </p>
             <div className="flex flex-wrap gap-3 justify-center mt-6">
-              {share}
+              {share.controls}
               {action}
               <button className="primary" onClick={replay}>
                 <RotateCcw size={19} />

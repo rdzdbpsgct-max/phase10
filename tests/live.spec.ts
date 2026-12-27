@@ -62,10 +62,9 @@ async function expectNoArchive(page: Page) {
   expect(games).toEqual([])
 }
 
-async function openShare(page: Page, guest: BrowserContext) {
+async function openShare(page: Page, ...guests: BrowserContext[]) {
   const peers = new Map<string, WebSocketRoute>()
-  await localPeers(page.context(), peers)
-  await localPeers(guest, peers)
+  await Promise.all([page.context(), ...guests].map((context) => localPeers(context, peers)))
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('Spiel starten').click()
@@ -79,6 +78,140 @@ async function openShare(page: Page, guest: BrowserContext) {
   await button('Weiterspielen').click()
   return { button, dialog, url }
 }
+
+const score = (page: Page, seat: number) => page.getByLabel('Restpunkte für Spieler ' + seat, { exact: true })
+
+async function requestSeat(context: BrowserContext, url: URL, seat: number) {
+  const phone = await context.newPage()
+  await phone.goto(url.href)
+  const button = (name: string) => phone.getByRole('button', { name, exact: true })
+  await button('Mitspielen').click()
+  await button('Als Spieler ' + seat + ' mitspielen').click()
+  await expect(phone.getByLabel(/^Restpunkte für /)).toHaveCount(0)
+  return {
+    phone,
+    points: score(phone, seat),
+    phase: button('Phase ausgelegt von Spieler ' + seat),
+    send: button('Eintrag senden'),
+  }
+}
+
+test('Freigegebener Sitz bleibt nach Rangwechsel erhalten und lässt sich wieder entziehen', async ({
+  browser,
+  page,
+}) => {
+  const guest = await browser.newContext()
+  try {
+    const { button, url } = await openShare(page, guest)
+    const { phone, points, phase, send } = await requestSeat(guest, url, 2)
+    await button('Spieler 2 zulassen').click()
+    await expect(points).toBeEditable()
+    await expect(phone.getByLabel(/^Restpunkte für /)).toHaveCount(1)
+    await expect(phone.getByRole('button', { name: 'Runde abschließen' })).toHaveCount(0)
+    await points.fill('0')
+    await expect(phase).toHaveAttribute('aria-pressed', 'true')
+    await send.click()
+    await expect(score(page, 2)).toHaveValue('0')
+    await expect(button('Phase ausgelegt von Spieler 2')).toHaveAttribute('aria-pressed', 'true')
+    for (const seat of [1, 3, 4]) await score(page, seat).fill('10')
+    await button('Runde abschließen').click()
+    await expect(phone.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
+    await expect(page.getByLabel(/^Restpunkte für /).first()).toHaveAccessibleName('Restpunkte für Spieler 2')
+    await expect(points).toHaveValue('')
+    await expect(phase).toHaveAttribute('aria-pressed', 'false')
+    await phase.click()
+    await points.fill('15')
+    await expect(score(page, 2)).toHaveValue('')
+    await send.click()
+    await expect(score(page, 2)).toHaveValue('15')
+    await expect(button('Phase ausgelegt von Spieler 2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(score(page, 1)).toHaveValue('')
+
+    await button('Live teilen').click()
+    await button('Zugriff für Spieler 2 entziehen').click()
+    await expect(points).toHaveCount(0)
+    await expect(send).toHaveCount(0)
+    await expect(phone.getByText('Nur Ansicht', { exact: true })).toBeVisible()
+    await expectNoArchive(phone)
+  } finally {
+    await guest.close()
+  }
+})
+
+test('Abgelehnte Anfrage bleibt schreibgeschützt, zwei zugelassene Handys senden gleichzeitig', async ({
+  browser,
+  page,
+}) => {
+  const first = await browser.newContext()
+  const second = await browser.newContext()
+  try {
+    const { button, url } = await openShare(page, first, second)
+    const rejected = await requestSeat(first, url, 2)
+    await button('Spieler 2 ablehnen').click()
+    await expect(rejected.phone.getByRole('button', { name: 'Mitspielen', exact: true })).toBeVisible()
+    await expect(rejected.points).toHaveCount(0)
+    await expect(rejected.send).toHaveCount(0)
+    await rejected.phone.close()
+
+    const one = await requestSeat(first, url, 1)
+    await button('Spieler 1 zulassen').click()
+    const two = await requestSeat(second, url, 2)
+    await button('Spieler 2 zulassen').click()
+    await one.points.fill('20')
+    await two.points.fill('35')
+    await two.phase.click()
+    await Promise.all([one.send.click(), two.send.click()])
+    await expect(score(page, 1)).toHaveValue('20')
+    await expect(score(page, 2)).toHaveValue('35')
+    await expect(button('Phase ausgelegt von Spieler 1')).toHaveAttribute('aria-pressed', 'false')
+    await expect(button('Phase ausgelegt von Spieler 2')).toHaveAttribute('aria-pressed', 'true')
+    await expect(score(page, 3)).toHaveValue('')
+
+    await score(page, 3).fill('0')
+    await expect(one.phone.getByText('+0', { exact: true })).toBeVisible()
+    await one.points.fill('0')
+    if (await one.send.isEnabled()) await one.send.click()
+    await expect(one.phone.getByText(/bereits 0 Punkte/)).toBeVisible()
+    await expect(score(page, 1)).toHaveValue('20')
+
+    // Beide Handys sehen noch keine Null, wenn sie den Rundensieg melden.
+    await score(page, 3).fill('')
+    await expect(one.phone.getByText('+0', { exact: true })).toHaveCount(0)
+    await expect(two.phone.getByText('+0', { exact: true })).toHaveCount(0)
+    await two.points.fill('0')
+    await Promise.all([one.send.click(), two.send.click()])
+    const values = () => Promise.all([score(page, 1).inputValue(), score(page, 2).inputValue()])
+    await expect.poll(async () => (await values()).filter((n) => n === '0').length).toBe(1)
+    const other = (await values())[0] === '0' ? two : one
+    await expect(other.phone.getByText(/bereits 0 Punkte/)).toBeVisible()
+    await other.points.fill('25')
+    await other.send.click()
+    await expect(other.phone.getByText('Eintrag am Spieltisch angekommen.')).toBeVisible()
+    expect((await values()).sort()).toEqual(['0', '25'])
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})
+
+test('Das Handy kann nach einem Kanalabbruch wieder für denselben Sitz senden', async ({ browser, page }) => {
+  const guest = await browser.newContext()
+  try {
+    const { button, url } = await openShare(page, guest)
+    const { phone, points, send } = await requestSeat(guest, url, 2)
+    await button('Spieler 2 zulassen').click()
+    await expect(points).toBeEditable()
+    await page.evaluate(() => window.dispatchEvent(new Event('test-disconnect')))
+    await expect(phone.getByRole('heading', { name: 'Verbindung unterbrochen' })).toBeVisible()
+    await expect(phone.getByText('Live', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(points).toBeEditable()
+    await points.fill('30')
+    await send.click()
+    await expect(score(page, 2)).toHaveValue('30')
+    await expectNoArchive(phone)
+  } finally {
+    await guest.close()
+  }
+})
 
 test('QR-Freigabe zeigt die aktuelle Runde schreibgeschützt bis zum Stopp', async ({ browser, page }) => {
   const guest = await browser.newContext()

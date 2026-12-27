@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './table.css';
 @import './live.css';
+@import './livePlayer.css';
 
 :root {
   font-family: 'Outfit Variable', system-ui, sans-serif;

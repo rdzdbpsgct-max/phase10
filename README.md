@@ -2,11 +2,11 @@
 
 **[App öffnen](https://phase10-super-punkte-rechner.vercel.app/)** · [GitHub](https://github.com/rdzdbpsgct-max/phase10) · [Automatische Tests](https://github.com/rdzdbpsgct-max/phase10/actions/workflows/ci.yml)
 
-Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Küchentisch. Eine Person führt den Spielstand für alle auf dem Handy, Tablet oder Computer. Die Karten spielt ihr am Tisch.
+Ein digitaler Punktezettel für gemeinsame Kartenrunden auf dem Sofa oder am Küchentisch. Der Spielleiter führt die Partie auf dem Handy, Tablet oder Computer. Die anderen können ihre eigenen Werte per QR-Code eintragen oder live zuschauen.
 
 ![Startseite mit Spielerliste und Spielmodi](docs/start.png)
 
-[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Live-Ansicht für Zuschauer](docs/live.png)
+[Spielstand auf dem Desktop](docs/spielstand.png) · [Spielstand auf dem Smartphone](docs/mobil.png) · [Live-Ansicht](docs/live.png) · [Eigener Eintrag](docs/mitspielen.png)
 
 ## Am Spieltisch
 
@@ -20,14 +20,16 @@ Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den e
 
 „Neues Spiel“ lässt die bisherige Partie im Archiv. Über „Partien“ könnt ihr sie fortsetzen, Endstände ansehen oder einzelne Spiele löschen. „Revanche“ startet nach dem Sieg mit denselben Personen und Regeln. Für die Statistik zählen abgeschlossene Partien. Gleiche Namen werden zusammengefasst.
 
-## Live mitlesen per QR-Code
+## Per QR-Code mitspielen oder zuschauen
 
 1. Öffnet die [App](https://phase10-super-punkte-rechner.vercel.app/), startet eine Partie oder setzt sie fort und tippt auf **Live teilen**.
 2. Bis zu acht Geräte können den QR-Code mit der Handykamera scannen und den Link öffnen. Alternativ könnt ihr den Link kopieren oder über das Teilen-Menü des Geräts weitergeben. Alle mit dem Link können mitlesen. Teilt ihn nur mit eurer Runde.
-3. Mit **Weiterspielen** schließt ihr das Fenster. Die Zahl neben **Live** zeigt die verbundenen Zuschauer. Auf deren Handys erscheinen Namen, Avatare, aktuelle Phase, Geber, Platz und Gesamtpunkte. Ein Haken und die Werte mit Pluszeichen zeigen laufende Eingaben. Nach Rundenabschluss und Korrekturen aktualisiert sich die Reihenfolge. Nur der Spieltisch kann etwas eintragen.
-4. Tippt am Spieltisch erneut auf **Live** und dann auf **Freigabe beenden**. Auch ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung. Die nächste Freigabe erzeugt einen neuen Link.
+3. Wer selbst eintragen möchte, tippt auf **Mitspielen** und wählt den eigenen Namen. Vergleicht die vierstellige Nummer auf beiden Geräten. Der Spielleiter tippt bei der passenden Anfrage auf **Zulassen**. Die Anfrage erscheint auch dann am Spieltisch, wenn ihr das QR-Fenster schon mit **Weiterspielen** geschlossen habt.
+4. Auf dem eigenen Handy könnt ihr die Phase abhaken und eure Restpunkte direkt oder mit dem Rechner erfassen. Tippt auf **Eintrag senden** und wartet auf die Bestätigung. Ihr könnt den Haken schon während der Runde senden und später die Punkte ergänzen. Bei 0 Punkten erscheint der Haken automatisch. Eine zweite Null wird abgelehnt. Im Stechen können nur die beteiligten Spieler eintragen.
+5. **Nur der Spielleiter schließt die Runde ab.** Er kann fehlende Einträge ergänzen und Fehler korrigieren. Die App prüft wie gewohnt alle Pflichtfelder und die eine Null. Ein Haken und Werte mit Pluszeichen zeigen laufende Eingaben. Die Rangfolge aktualisiert sich nach dem Abschluss, die Zuordnung zum eigenen Namen bleibt erhalten.
+6. Über **Nur zuschauen** gebt ihr euren Platz frei. Auch der Spielleiter kann unter **Live → Entziehen** einzelne Berechtigungen zurücknehmen, etwa beim Handywechsel. **Freigabe beenden** trennt alle Geräte. Ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung ebenfalls. Die nächste Freigabe erzeugt einen neuen Link.
 
-Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Browser mit WebRTC. Lasst die App am Spieltisch im Vordergrund. Auf unterstützten Geräten könnt ihr beim Teilen den Bildschirm anlassen. Nach einem kurzen Abbruch verbindet sich die Zuschaueransicht automatisch erneut. Falls das fehlschlägt, prüft die Freigabe und scannt bei Bedarf den neuen Code.
+Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Browser mit WebRTC. Lasst die App am Spieltisch im Vordergrund. Auf unterstützten Geräten könnt ihr beim Teilen den Bildschirm anlassen. Nach einem kurzen Abbruch verbindet sich das Handy automatisch erneut. Zum Wiedererkennen desselben Tabs dient eine zufällige Kennung im Sitzungsspeicher. Ist der Speicher gesperrt oder öffnet ihr den Link in einem anderen Tab, kann eine neue Zustimmung nötig sein.
 
 ## Regeln und Wertung
 
@@ -39,7 +41,7 @@ Klassisch entscheidet zuerst die abgeschlossene Zielphase. Bei mehreren erfolgre
 
 Die App speichert die Eingaben einschließlich der laufenden Runde im lokalen Browserspeicher. Es gibt keine Benutzerkonten, Datenbank oder automatische Gerätesynchronisierung. Auf anderen Geräten oder unter anderen Domains beginnt ein eigener Spielstand.
 
-Erst bei der Freigabe und beim Öffnen einer Einladung vermittelt PeerJS die Verbindung. Dabei fallen technische Verbindungsdaten wie IP-Adressen an. Der Schlüssel steht im URL-Fragment hinter dem Rautezeichen und wird beim Seitenabruf nicht an Vercel gesendet. Der aktuelle Spielstand läuft über einen verschlüsselten WebRTC-Datenkanal, je nach Netzwerk direkt oder über einen TURN-Server. Das Archiv, frühere Rundenprotokolle und Sicherungen bleiben auf dem Spieltisch. Die Zuschaueransicht speichert den erhaltenen Spielstand nicht im lokalen Archiv.
+Erst bei der Freigabe und beim Öffnen einer Einladung vermittelt PeerJS die Verbindung. Dabei fallen technische Verbindungsdaten wie IP-Adressen an. Der Schlüssel steht im URL-Fragment hinter dem Rautezeichen und wird beim Seitenabruf nicht an Vercel gesendet. Der aktuelle Spielstand und die eigenen Eingaben laufen über einen verschlüsselten WebRTC-Datenkanal, je nach Netzwerk direkt oder über einen TURN-Server. Das Archiv, frühere Rundenprotokolle und Sicherungen bleiben auf dem Spieltisch. Die verbundenen Handys speichern den erhaltenen Spielstand nicht im lokalen Archiv.
 
 Über **Einstellungen → Exportieren** erhaltet ihr eine JSON-Datei mit den Spielständen und Einstellungen. Sichert sie vor einem Browser- oder Gerätewechsel. Die Datei enthält die eingetragenen Namen im Klartext und gehört nicht ins Repository. **Importieren** prüft die Sicherung und ersetzt die lokalen Daten erst nach Bestätigung.
 
