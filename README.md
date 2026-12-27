@@ -31,6 +31,10 @@ Die **Rangliste** zeigt nach jeder abgeschlossenen oder korrigierten Runde den e
 5. **Nur der Spielleiter schließt die Runde ab.** Er kann fehlende Einträge ergänzen und Fehler korrigieren. Die App prüft wie gewohnt alle Pflichtfelder und die eine Null. Ein Haken und Werte mit Pluszeichen zeigen laufende Eingaben. Die Rangfolge aktualisiert sich nach dem Abschluss, die Zuordnung zum eigenen Namen bleibt erhalten.
 6. Über **Nur zuschauen** gebt ihr euren Platz frei. Auch der Spielleiter kann unter **Live → Entziehen** einzelne Berechtigungen zurücknehmen, etwa beim Handywechsel. **Freigabe beenden** trennt alle Geräte. Ein Partiewechsel, eine Revanche oder ein Neuladen des Spieltischs beendet die Sitzung ebenfalls. Die nächste Freigabe erzeugt einen neuen Link.
 
+**Fehlende Punkte anfordern.** Der Spielleiter sieht [über dem Spielstand](docs/erinnern.png), wen er mit **Alle erinnern** erreicht. Ein Tipp erinnert alle freigegebenen Mitspieler, deren Restpunkte noch fehlen. Ein Phasenhaken allein zählt weiterhin als offen, eine eingetragene 0 zählt als erledigt. Die Anzeige zählt die Empfangsbestätigungen der Handys. Ob jemand den Hinweis gelesen hat, bleibt privat. Nach fünf Sekunden könnt ihr erneut erinnern.
+
+Auf dem Handy führt **Zum Punktefeld** von der [Erinnerung](docs/erinnerung.png) direkt zur Eingabe. Schon getippte Zahlen bleiben erhalten. Nach einem kurzen Verbindungsabbruch holt das Handy die Erinnerung in derselben Sitzung nach, solange die Punkte noch fehlen. Der Hinweis erscheint in der Live-Ansicht. Bei geschlossener App gibt es keine Push-Nachricht.
+
 Für den Verbindungsaufbau brauchen alle Geräte Internet und einen aktuellen Browser mit WebRTC. Lasst die App am Spieltisch im Vordergrund. Auf unterstützten Geräten könnt ihr beim Teilen den Bildschirm anlassen. Nach einem kurzen Abbruch verbindet sich das Handy automatisch erneut. Zum Wiedererkennen desselben Tabs dient eine zufällige Kennung im Sitzungsspeicher. Ist der Speicher gesperrt oder öffnet ihr den Link in einem anderen Tab, kann eine neue Zustimmung nötig sein.
 
 ## Regeln und Wertung

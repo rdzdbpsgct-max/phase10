@@ -96,6 +96,68 @@ async function requestSeat(context: BrowserContext, url: URL, seat: number) {
   }
 }
 
+test('Alle erinnern erreicht nur freigegebene Handys mit noch fehlenden Punkten', async ({
+  browser,
+  page,
+}) => {
+  const first = await browser.newContext()
+  const second = await browser.newContext()
+  try {
+    await page.clock.install()
+    const { button, url } = await openShare(page, first, second)
+    const remind = button('Alle erinnern')
+    const notice = (device: Page) =>
+      device.getByRole('alert').filter({ hasText: 'Bitte trage deine Punkte ein.' })
+    const viewer = await first.newPage()
+    await viewer.goto(url.href)
+    await expect(viewer.getByRole('status')).toHaveText('Live', { timeout: 15_000 })
+    await expect(remind).toBeHidden()
+
+    const one = await requestSeat(first, url, 1)
+    await button('Spieler 1 zulassen').click()
+    const two = await requestSeat(second, url, 2)
+    await button('Spieler 2 zulassen').click()
+    await two.phase.click()
+    await two.send.click()
+    await expect(two.phone.getByText('Eintrag am Spieltisch angekommen.')).toBeVisible()
+    await two.points.fill('15')
+
+    await remind.click()
+    await expect(page.getByRole('button', { name: 'Alle erinnern', disabled: false })).toHaveCount(0)
+    await expect(page.getByText('2 von 2 Handys erreicht')).toBeVisible()
+    for (const device of [one.phone, two.phone]) await expect(notice(device)).toBeVisible()
+    for (const device of [page, viewer]) await expect(notice(device)).toHaveCount(0)
+    await expect(two.points).toHaveValue('15')
+    await two.phone.getByRole('button', { name: 'Zum Punktefeld' }).click()
+    await expect(two.points).toBeFocused()
+
+    await one.points.fill('0')
+    await one.send.click()
+    await expect(score(page, 1)).toHaveValue('0')
+    await expect(notice(one.phone)).toBeHidden()
+    await page.clock.fastForward(5100)
+    await remind.click()
+    await expect(page.getByText(/1 von 1 Handys? erreicht/)).toBeVisible()
+    await expect(notice(two.phone)).toBeVisible()
+    await expect(notice(one.phone)).toHaveCount(0)
+    await expect(two.points).toHaveValue('15')
+    await two.send.click()
+    await expect(score(page, 2)).toHaveValue('15')
+    await expect(notice(two.phone)).toBeHidden()
+    await expect(remind).toBeHidden()
+
+    await score(page, 3).fill('10')
+    await score(page, 4).fill('20')
+    await button('Runde abschließen').click()
+    for (const device of [one.phone, two.phone, viewer]) {
+      await expect(device.getByRole('heading', { name: 'Runde 2' })).toBeVisible()
+      await expect(notice(device)).toHaveCount(0)
+    }
+  } finally {
+    await Promise.all([first.close(), second.close()])
+  }
+})
+
 test('Nur der Spieltisch meldet die letzte QR-Punkteingabe und nimmt den Hinweis beim Leeren zurück', async ({
   browser,
   page,
@@ -243,7 +305,10 @@ test('Abgelehnte Anfrage bleibt schreibgeschützt, zwei zugelassene Handys sende
   }
 })
 
-test('Das Handy kann nach einem Kanalabbruch wieder für denselben Sitz senden', async ({ browser, page }) => {
+test('Das Handy erhält nach einem Kanalabbruch die Erinnerung und kann für denselben Sitz senden', async ({
+  browser,
+  page,
+}) => {
   const guest = await browser.newContext()
   try {
     const { button, url } = await openShare(page, guest)
@@ -252,11 +317,16 @@ test('Das Handy kann nach einem Kanalabbruch wieder für denselben Sitz senden',
     await expect(points).toBeEditable()
     await page.evaluate(() => window.dispatchEvent(new Event('test-disconnect')))
     await expect(phone.getByRole('heading', { name: 'Verbindung unterbrochen' })).toBeVisible()
+    await button('Alle erinnern').click()
     await expect(phone.getByText('Live', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const notice = phone.getByRole('alert').filter({ hasText: 'Bitte trage deine Punkte ein.' })
+    await expect(notice).toBeVisible()
+    await expect(page.getByText('1 von 1 Handy erreicht')).toBeVisible()
     await expect(points).toBeEditable()
     await points.fill('30')
     await send.click()
     await expect(score(page, 2)).toHaveValue('30')
+    await expect(notice).toBeHidden()
     await expectNoArchive(phone)
   } finally {
     await guest.close()

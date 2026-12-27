@@ -493,6 +493,7 @@ export default function Table({
                 {entry.entered} von {board.active.length} erfasst
               </span>
             </div>
+            {share.reminders}
             <Fields
               game={game}
               board={board}

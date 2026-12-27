@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { QRCodeSVG } from 'qrcode.react'
 import {
+  BellRing,
   Check,
   CircleCheck,
   CircleX,
@@ -37,7 +38,55 @@ import {
   type WatchState,
 } from './liveConnection'
 
-const connecting: HostState = { status: 'connecting', count: 0, link: '', seats: [] }
+const connecting: HostState = { status: 'connecting', count: 0, link: '', seats: [], reminders: [] }
+
+function RemindPlayers({
+  players,
+  targets,
+  send,
+}: {
+  players: string[]
+  targets: HostState['reminders']
+  send: () => void
+}) {
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (!paused) return
+    const timer = window.setTimeout(() => setPaused(false), 5000)
+    return () => window.clearTimeout(timer)
+  }, [paused])
+  const sent = targets.some((t) => t.id !== null)
+  const received = targets.filter((t) => t.received).length
+  const reached = received === targets.length
+  const names = targets.map((t) => players[t.seat]).join(', ')
+  return (
+    <div className="remind-players">
+      <div>
+        <strong>Erinnerung an {names}</strong>
+        <small aria-live="polite" className={reached ? 'confirmed' : ''}>
+          {sent ? (
+            <>
+              {received} von {targets.length} {targets.length === 1 ? 'Handy' : 'Handys'} erreicht
+            </>
+          ) : (
+            'Punkte per Handy anfordern'
+          )}
+        </small>
+      </div>
+      <button
+        className="secondary"
+        disabled={paused}
+        onClick={() => {
+          send()
+          setPaused(true)
+        }}
+      >
+        <BellRing size={18} aria-hidden="true" />
+        Alle erinnern
+      </button>
+    </div>
+  )
+}
 
 function Invite({ link }: { link: string }) {
   const [copy, setCopy] = useState<'ready' | 'copied' | 'select'>('ready')
@@ -315,7 +364,15 @@ export function useSharing(game: Match, save: (game: Match) => void) {
       )}
     </>
   )
-  return { controls, requests: open ? null : requests, playing: approved.map((a) => a.seat) }
+  const reminders = state?.reminders.length ? (
+    <RemindPlayers
+      key={game.rounds.length}
+      players={game.players}
+      targets={state.reminders}
+      send={() => session.current?.remind()}
+    />
+  ) : null
+  return { controls, requests: open ? null : requests, playing: approved.map((a) => a.seat), reminders }
 }
 
 const messages: Record<Exclude<WatchState, 'live'>, [string, string]> = {

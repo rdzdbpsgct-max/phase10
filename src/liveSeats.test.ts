@@ -188,3 +188,140 @@ describe('Einträge und Sitzversionen', () => {
     expect(seats.receive('B', input(seats, 'B')).kind).toBe('error')
   })
 })
+
+describe('Erinnerungen an fehlende Restpunkte', () => {
+  function reminderId(seats: LiveSeats, device: string) {
+    const id = seats.access(device).reminder
+    expect(id).toBeGreaterThan(0)
+    return id!
+  }
+
+  it('erinnert nur bestätigte Plätze, auch bei Phasenhaken und vorübergehender Trennung', () => {
+    const game = match()
+    game.draft[2].done = true
+    const seats = new LiveSeats(liveScore(game))
+    approve(seats, 'A', 2)
+    approve(seats, 'B', 0)
+    seats.disconnect('B')
+    const pending = request(seats, 'C', 1)
+    expect(seats.reminderStatus().sort((a, b) => a.seat - b.seat)).toEqual([
+      { seat: 0, id: null, received: false },
+      { seat: 2, id: null, received: false },
+    ])
+
+    seats.remind()
+    const firstId = reminderId(seats, 'A')
+    const secondId = reminderId(seats, 'B')
+    expect(seats.reminderStatus()).toHaveLength(2)
+    expect(seats.access('C').reminder).toBeUndefined()
+    expect(seats.access('Zuschauer').reminder).toBeUndefined()
+    expect(seats.acknowledge('Zuschauer', firstId)).toBe(false)
+    expect(seats.acknowledge('C', secondId)).toBe(false)
+    seats.decide(pending, false)
+    seats.remind()
+    expect(seats.access('C').reminder).toBeUndefined()
+    expect(seats.reminderStatus()).toHaveLength(2)
+    expect(seats.acknowledge('B', reminderId(seats, 'B'))).toBe(true)
+  })
+
+  it('erlaubt nur der Spielleitung das Erinnern und quittiert jede eigene Nachricht genau einmal', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    approve(seats, 'A', 2)
+    approve(seats, 'B', 0)
+    const draft = input(seats, 'A')
+    for (const device of ['Zuschauer', 'A']) {
+      expect(seats.receive(device, { action: 'remind' }).kind).toBe('error')
+    }
+    expect(seats.access('A').reminder).toBeUndefined()
+    expect(seats.access('B').reminder).toBeUndefined()
+
+    seats.remind()
+    const a = reminderId(seats, 'A')
+    const b = reminderId(seats, 'B')
+    expect(seats.acknowledge('A', b)).toBe(false)
+    expect(seats.acknowledge('A', a)).toBe(true)
+    expect(seats.acknowledge('A', a)).toBe(false)
+    expect(seats.reminderStatus()).toEqual(
+      expect.arrayContaining([
+        { seat: 2, id: a, received: true },
+        { seat: 0, id: b, received: false },
+      ]),
+    )
+
+    seats.remind()
+    const next = reminderId(seats, 'A')
+    expect(next).not.toBe(a)
+    expect(reminderId(seats, 'B')).not.toBe(b)
+    expect(seats.acknowledge('B', b)).toBe(false)
+    expect(seats.reminderStatus()).toContainEqual({ seat: 2, id: next, received: false })
+    expect(seats.access('A').version).toBe(draft.version)
+    expect(seats.receive('A', draft)).toEqual({ kind: 'save', seat: 2, entry: points })
+  })
+
+  it('entfernt die Erinnerung bei erfassten Punkten einschließlich 0', () => {
+    const game = match()
+    const seats = new LiveSeats(liveScore(game))
+    approve(seats, 'A', 0)
+    approve(seats, 'B', 1)
+    seats.remind()
+    const id = reminderId(seats, 'A')
+    game.draft[0] = { score: '0', done: true }
+    game.draft[1].score = '15'
+    seats.update(liveScore(game), false)
+    expect(seats.acknowledge('A', id)).toBe(false)
+    seats.remind()
+    expect(seats.reminderStatus()).toEqual([])
+    expect(seats.access('A').reminder).toBeUndefined()
+    expect(seats.access('B').reminder).toBeUndefined()
+  })
+
+  it('überträgt Erinnerungen weder auf einen neu vergebenen Sitz noch in die Folgerunde', () => {
+    const seats = new LiveSeats(liveScore(match([])))
+    const assignment = approve(seats, 'A', 1)
+    seats.remind()
+    const old = reminderId(seats, 'A')
+    seats.decide(assignment, false)
+    expect(seats.acknowledge('A', old)).toBe(false)
+    expect(seats.reminderStatus()).toEqual([])
+    approve(seats, 'B', 1)
+    expect(seats.access('B').reminder).toBeUndefined()
+    seats.remind()
+    const current = reminderId(seats, 'B')
+    expect(seats.acknowledge('B', old)).toBe(false)
+    seats.update(liveScore(match()), true)
+    expect(seats.acknowledge('B', current)).toBe(false)
+    expect(seats.access('B').reminder).toBeUndefined()
+    expect(seats.reminderStatus()).toEqual([{ seat: 1, id: null, received: false }])
+  })
+
+  it('berücksichtigt beim Stechen nur aktive Sitze und endet mit der Partie', () => {
+    const seats = new LiveSeats(liveScore(match()))
+    approve(seats, 'A', 0)
+    approve(seats, 'B', 2)
+    seats.remind()
+    const rounds = [first, [missed, out, laid]]
+    seats.update(liveScore(match(rounds)), true)
+    seats.remind()
+    expect(seats.access('A').reminder).toBeUndefined()
+    const id = reminderId(seats, 'B')
+    expect(seats.reminderStatus()).toEqual([{ seat: 2, id, received: false }])
+    seats.update(liveScore(match([...rounds, [{ done: false, points: 0 }, missed, out]])), true)
+    seats.remind()
+    expect(seats.reminderStatus()).toEqual([])
+    expect(seats.access('B').reminder).toBeUndefined()
+    expect(seats.acknowledge('B', id)).toBe(false)
+  })
+
+  it('akzeptiert Zugriffsdaten mit und ohne Erinnerung und prüft die Kennung', () => {
+    const board = liveScore(match())
+    const seats = new LiveSeats(board)
+    approve(seats, 'A', 0)
+    expect(isPlayerAccess(seats.access('A'), board)).toBe(true)
+    seats.remind()
+    const access = seats.access('A')
+    expect(isPlayerAccess(access, board)).toBe(true)
+    for (const reminder of [null, 0, -1, 0.5, Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, '1', true]) {
+      expect(isPlayerAccess({ ...access, reminder }, board)).toBe(false)
+    }
+  })
+})

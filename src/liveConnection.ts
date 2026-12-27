@@ -7,6 +7,7 @@ import {
   type Assignment,
   type PlayerAccess,
   type PlayerRequest,
+  type ReminderStatus,
 } from './liveSeats'
 
 export const maxViewers = 8
@@ -16,6 +17,7 @@ export type HostState = {
   count: number
   link: string
   seats: Assignment[]
+  reminders: ReminderStatus[]
 }
 export type WatchState = 'connecting' | 'live' | 'interrupted' | 'unavailable' | 'ended' | 'denied' | 'full'
 const label = 'phase10-spectator-v1'
@@ -97,7 +99,13 @@ export function startSharing(
   const count = () => Array.from(guests.values()).filter((g) => g.state === 'ready').length
   function notify() {
     if (!stopped)
-      report({ status, count: count(), link: status === 'online' ? link : '', seats: seats.list() })
+      report({
+        status,
+        count: count(),
+        link: status === 'online' ? link : '',
+        seats: seats.list(),
+        reminders: seats.reminderStatus(),
+      })
   }
 
   function push(c: DataConnection, guest: Guest) {
@@ -112,6 +120,10 @@ export function startSharing(
     for (const [c, guest] of guests) push(c, guest)
   }
   function handle(c: DataConnection, guest: Guest, data: string) {
+    if (guest.device && /^received:[1-9]\d{0,15}$/.test(data)) {
+      if (seats.acknowledge(guest.device, Number(data.slice(9)))) notify()
+      return
+    }
     if (!guest.device || data.length > 512 || !data.startsWith('player:')) return drop(c, 'denied')
     let input: unknown
     try {
@@ -224,7 +236,7 @@ export function startSharing(
   function failed() {
     if (stopped) return
     stop()
-    report({ status: 'failed', link: '', count: 0, seats: [] })
+    report({ status: 'failed', link: '', count: 0, seats: [], reminders: [] })
   }
   async function connect() {
     try {
@@ -273,6 +285,14 @@ export function startSharing(
   }
   return {
     stop,
+    remind() {
+      if (stopped) return
+      seats.remind()
+      for (const [c, guest] of guests) {
+        if (guest.device && seats.access(guest.device).reminder) push(c, guest)
+      }
+      notify()
+    },
     decide(id: number, allow: boolean) {
       if (stopped) return
       const revoke = seats.list().find((a) => a.id === id)?.approved
@@ -297,7 +317,7 @@ export function startSharing(
       if (historyChanged) for (const guest of guests.values()) guest.error = undefined
       snapshot = text
       broadcast()
-      if (historyChanged) notify()
+      notify()
     },
   }
 }
@@ -375,6 +395,7 @@ export function watch(
         c.on('error', lost)
         c.on('close', lost)
         let answered = false
+        let lastReminder: number | undefined
         c.on('data', async (data) => {
           if (current !== peer || typeof data !== 'string') return
           if (data === 'ended' || data === 'full' || data === 'denied') return end(data)
@@ -410,6 +431,11 @@ export function watch(
                 channel = c
                 expectTraffic(35000)
                 report('live', value.score, value.access)
+                const id = value.access.reminder
+                if (id !== undefined && id !== lastReminder) {
+                  lastReminder = id
+                  send(c, 'received:' + id)
+                }
                 return
               }
             }

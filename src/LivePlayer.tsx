@@ -1,5 +1,16 @@
-import { useState } from 'react'
-import { Calculator, Check, ChevronRight, CircleCheck, Send, Smartphone, UserRoundPlus } from 'lucide-react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import {
+  ArrowDown,
+  BellRing,
+  Calculator,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Send,
+  Smartphone,
+  UserRoundPlus,
+  X,
+} from 'lucide-react'
 import { Avatar } from './art'
 import { Counter, phases } from './Rules'
 import { Modal } from './ui'
@@ -15,8 +26,17 @@ type Props = {
 
 export function PlayerPanel(props: Props) {
   const { score, access, submit } = props
-  const { assignment, taken } = access
+  const { assignment, taken, reminder } = access
   const [choosing, setChoosing] = useState(false)
+  const [dismissed, setDismissed] = useState<number>()
+  const pointsRef = useRef<HTMLInputElement>(null)
+  const lastPulse = useRef<number>(undefined)
+  useEffect(() => {
+    if (reminder === undefined || reminder === lastPulse.current) return
+    lastPulse.current = reminder
+    if (!document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      navigator.vibrate?.(150)
+  }, [reminder])
   const me = score.rows.find((r) => r.index === assignment?.seat)
   if (!assignment || !me)
     return (
@@ -98,10 +118,46 @@ export function PlayerPanel(props: Props) {
       </section>
     )
   // Nur die eigene Version erneuert das Formular. Fremde Eingaben lassen den Entwurf unangetastet.
-  return <EntryForm key={access.version} {...props} row={me} />
+  return (
+    <>
+      {reminder !== undefined && reminder !== dismissed && (
+        <div className="points-reminder" key={reminder} role="alert">
+          <BellRing size={24} aria-hidden="true" />
+          <div>
+            <strong>Bitte trage deine Punkte ein.</strong>
+            <small>Erinnerung vom Spielleiter · Runde {score.round}</small>
+            <button
+              className="text-btn"
+              onClick={() => {
+                setDismissed(reminder)
+                pointsRef.current?.focus({ preventScroll: true })
+                pointsRef.current?.scrollIntoView({ block: 'center' })
+              }}
+            >
+              Zum Punktefeld <ArrowDown size={16} aria-hidden="true" />
+            </button>
+          </div>
+          <button
+            className="icon-btn"
+            aria-label="Erinnerung ausblenden"
+            onClick={() => setDismissed(reminder)}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
+      <EntryForm key={access.version} {...props} row={me} pointsRef={pointsRef} />
+    </>
+  )
 }
 
-function EntryForm({ score, access, submit, row }: Props & { row: LiveRow }) {
+function EntryForm({
+  score,
+  access,
+  submit,
+  row,
+  pointsRef,
+}: Props & { row: LiveRow; pointsRef: RefObject<HTMLInputElement | null> }) {
   const [points, setPoints] = useState(String(row.score ?? ''))
   const [done, setDone] = useState(row.done && row.score !== 0)
   const [counter, setCounter] = useState(false)
@@ -154,6 +210,7 @@ function EntryForm({ score, access, submit, row }: Props & { row: LiveRow }) {
           <small>Restpunkte</small>
           <div className="points">
             <input
+              ref={pointsRef}
               type="text"
               inputMode="numeric"
               placeholder="–"
@@ -208,7 +265,9 @@ function EntryForm({ score, access, submit, row }: Props & { row: LiveRow }) {
           {!dirty && access.saved ? (
             <>
               <CircleCheck size={16} />
-              Eintrag am Spieltisch angekommen.
+              {access.reminder && row.done
+                ? 'Phase am Spieltisch erfasst.'
+                : 'Eintrag am Spieltisch angekommen.'}
             </>
           ) : (
             <>
